@@ -1,12 +1,16 @@
+import legacy from '@vitejs/plugin-legacy';
 import { defineConfig, type Plugin } from 'vitest/config';
-import { toClassicScript } from './scripts/classic-script.ts';
+import { toFileUrlHtml } from './scripts/file-url-html.ts';
+
+/** Oldest browser the app supports: webOS 4.0 ships Chromium 53 (ADR 0007). */
+const CHROMIUM_53 = 'chrome >= 53';
 
 /** Rewrites the built index.html so it loads from file:// on the TV. */
-function classicScript(): Plugin {
+function fileUrlHtml(): Plugin {
   return {
-    name: 'ipvio:classic-script',
+    name: 'ipvio:file-url-html',
     apply: 'build',
-    transformIndexHtml: { order: 'post', handler: toClassicScript },
+    transformIndexHtml: { order: 'post', handler: toFileUrlHtml },
   };
 }
 
@@ -16,13 +20,20 @@ export default defineConfig({
   oxc: {
     jsx: { runtime: 'automatic', importSource: 'preact' },
   },
-  plugins: [classicScript()],
+  plugins: [
+    // Only legacy chunks: Babel lowers the syntax for Chromium 53, core-js
+    // polyfills what the bundle uses, SystemJS loads the entry. No module
+    // scripts, which a file:// page cannot load.
+    legacy({ targets: [CHROMIUM_53], renderModernChunks: false }),
+    // After the legacy plugin, so its script tags are rewritten too.
+    fileUrlHtml(),
+  ],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    rolldownOptions: {
-      output: { format: 'iife' },
-    },
+    // Lets the CSS minifier rewrite what it can for Chromium 53 (prefixes,
+    // colours). Not a licence for newer CSS: `npm run lint` blocks it.
+    cssTarget: 'chrome53',
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],

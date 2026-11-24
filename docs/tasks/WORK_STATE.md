@@ -1,9 +1,12 @@
 # Work state
 
-- **Current task:** T-003 CI build (#3), branch `feat/T-003-ci-build` from `dev`, PR #89 into `dev`.
-- **Done:** `.github/workflows/build.yml` (PRs into and pushes to `dev` / `main`, plus manual runs; Node 24, `npm ci`, webOS CLI 3.2.6, lint, Vitest, `npm run package`, `.ipk` artifact `ipvio-stream-webos-ipk`; actions pinned to SHAs, read-only permissions); `@emnapi/core` and `@emnapi/runtime` 2.0.0-beta.2 as dev dependencies (maintainer chose this over hand-edited lock entries) so `npm ci` on Linux accepts the lockfile written on Windows; `engines` raised to Node `>=24` (README updated); `.gitattributes` (`* text=auto eol=lf`) so Windows clones check out LF and `npm run lint` passes locally; `docs/ARCHITECTURE.md` CI line; CHANGELOG; task file with test results.
-- **Changed files:** `.github/workflows/build.yml`, `.gitattributes`, `package.json`, `package-lock.json`, `README.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md`, `docs/tasks/T-003-ci-build.md`, `docs/tasks/WORK_STATE.md`.
-- **Test results:** workflow green on PR #89 (run 45488735732); `.ipk` artifact downloaded and checked. On the PC: ESLint, typecheck, Vitest (7 tests in 2 files), package pass. No app change, so no device test.
+- **Current task:** T-004 Legacy build target for webOS 4 (#4), branch `feat/T-004-legacy-target` from `dev`. No PR yet.
+- **Done:** `@vitejs/plugin-legacy` 8.2.4 (legacy chunks only, `chrome >= 53`, core-js by usage, SystemJS); `build.cssTarget: 'chrome53'`; `scripts/classic-script.ts` → `scripts/file-url-html.ts` (drops `crossorigin`, fails on module scripts); Chromium 53 CSS check `scripts/css-compat.ts` + `scripts/check-css.mjs` in `npm run lint`; `docs/CHROMIUM-53.md` checklist with emulator smoke steps; ARCHITECTURE, CHANGELOG, task file with test results and bundle sizes.
+- **Changed files:** `package.json`, `package-lock.json`, `vite.config.ts`, `scripts/file-url-html.ts` (+ test, renamed from `classic-script`), `scripts/css-compat.ts` (+ test), `scripts/check-css.mjs`, `docs/CHROMIUM-53.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md`, `docs/tasks/T-004-legacy-target.md`, `docs/tasks/WORK_STATE.md`.
+- **Test results:** on the PC: lint (ESLint, Prettier, CSS check), typecheck, Vitest (3 files, 75 tests), package pass. Built chunks parse as ES2016 (the `dev` bundle does not: `??`). `dist/index.html` from `file://` renders in headless Edge. JS 11.7 kB → 62.4 kB (gzip 5.1 → 24.1 kB), `.ipk` +18.9 kB.
 - **Open problems:**
-  - From T-001: build target for webOS 4 is T-004; TypeScript stays on 6.0 for typescript-eslint; Prettier ignores Markdown.
-- **Next step:** review and merge of PR #89; then T-004.
+  - Emulator smoke test (webOS 4 and 6) not run: no emulator VM installed on the PC. Steps in `docs/CHROMIUM-53.md`.
+  - Real Chromium 53 run not done: the session's permission check blocked starting the downloaded snapshot binary.
+  - Device test on the 55UR80 not run.
+  - From T-001: TypeScript stays on 6.0 for typescript-eslint; Prettier ignores Markdown.
+- **Next step:** maintainer approves the new dev dependency and the lint change (CLAUDE.md section 6), runs the emulator and device tests, then push and PR into `dev`.

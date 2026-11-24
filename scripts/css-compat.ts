@@ -23,9 +23,14 @@ interface DeclarationRule {
   reason: string;
 }
 
+const GRID_REASON = 'CSS grid needs Chrome 57; use flexbox';
+
+/** The first matching rule reports a declaration, so order matters. */
 const DECLARATION_RULES: DeclarationRule[] = [
   {
-    property: /^(row-|column-|grid-|grid-row-|grid-column-)?gap$/,
+    // Also blocks column-gap in multi-column layout, which Chromium 53 has:
+    // the check cannot tell it from flexbox, and the UI does not use columns.
+    property: /^(row-|column-)?gap$/,
     reason: 'gap needs Chrome 84 in flexbox (57 in grid); use margins on the children',
   },
   { property: /^aspect-ratio$/, reason: 'aspect-ratio needs Chrome 88; set width and height' },
@@ -39,7 +44,7 @@ const DECLARATION_RULES: DeclarationRule[] = [
     reason:
       'logical properties need Chrome 69–89; use the physical ones (left/right/top/bottom, width/height)',
   },
-  { property: /^grid(-.+)?$/, reason: 'CSS grid needs Chrome 57; use flexbox' },
+  { property: /^grid(-.+)?$/, reason: GRID_REASON },
   {
     property: /^place-(items|content|self)$/,
     reason: 'place-* needs Chrome 59; use align-*/justify-*',
@@ -66,7 +71,11 @@ const DECLARATION_RULES: DeclarationRule[] = [
     property: /^clip-path$/,
     reason: 'unprefixed clip-path needs Chrome 55; use -webkit-clip-path',
   },
-  { property: /^mask(-.+)?$/, reason: 'unprefixed mask needs Chrome 120; use -webkit-mask' },
+  {
+    // mask-type (for SVG <mask>) is supported.
+    property: /^mask(-(?!type$).+)?$/,
+    reason: 'unprefixed mask needs Chrome 120; use -webkit-mask',
+  },
   { property: /^caret-color$/, reason: 'caret-color needs Chrome 57' },
   { property: /^accent-color$/, reason: 'accent-color needs Chrome 93' },
   { property: /^color-scheme$/, reason: 'color-scheme needs Chrome 81' },
@@ -82,10 +91,10 @@ const DECLARATION_RULES: DeclarationRule[] = [
     reason: 'text-underline-offset and text-decoration-thickness need Chrome 87–89',
   },
   {
-    property: /^display$/,
-    value: /\b(inline-)?grid\b/,
-    reason: 'CSS grid needs Chrome 57; use flexbox',
+    property: /^text-decoration-(line|style|color|skip|skip-ink)$/,
+    reason: 'unprefixed text-decoration-* longhands need Chrome 57; use -webkit-text-decoration-*',
   },
+  { property: /^display$/, value: /\b(inline-)?grid\b/, reason: GRID_REASON },
   { property: /^display$/, value: /\bcontents\b/, reason: 'display: contents needs Chrome 65' },
   { property: /^display$/, value: /\bflow-root\b/, reason: 'display: flow-root needs Chrome 58' },
   { property: /^position$/, value: /\bsticky\b/, reason: 'position: sticky needs Chrome 56' },
@@ -101,6 +110,10 @@ const DECLARATION_RULES: DeclarationRule[] = [
   {
     value: /(^|[^\w-])(rgba?|hsla?)\(\s*[^\s,)]+\s+[^,)]*\)/,
     reason: 'space-separated rgb()/hsl() needs Chrome 65; use the comma form',
+  },
+  {
+    value: /(^|[^\w-])(rgb|hsl)\(([^,)]*,){3}[^,)]*\)/,
+    reason: 'rgb()/hsl() with four arguments needs Chrome 65; use rgba()/hsla()',
   },
   {
     value: /(^|[^\w-])(lab|lch|oklab|oklch|hwb|color|color-mix|light-dark)\(/,
@@ -151,52 +164,55 @@ const AT_RULES: TextRule[] = [
 const NESTING_REASON = 'CSS nesting needs Chrome 112; write the full selector';
 
 /** At-rules whose block holds style rules, like the top level does. */
-const GROUPING_AT_RULE = /^@(media|supports|document|layer)\b/;
+const GROUPING_AT_RULE = /^@(media|supports|layer)\b/;
 
 type Block = 'style' | 'group' | 'other';
 
 export function findUnsupportedCss(css: string): CssFinding[] {
   const findings: CssFinding[] = [];
-  const report = (token: Token, reason: string) =>
-    findings.push({ line: token.line, text: token.text, reason });
-  const firstMatch = (rules: TextRule[], text: string) =>
-    rules.find((r) => r.pattern.test(text))?.reason;
+  const report = (token: Token, reason: string | undefined) => {
+    if (reason) findings.push({ line: token.line, text: token.text, reason });
+  };
 
   const blocks: Block[] = [];
   for (const token of scan(css)) {
     const parent = blocks[blocks.length - 1] ?? 'group';
+    const text = normalized(token.text);
     if (token.kind === 'close') {
       blocks.pop();
     } else if (token.kind === 'prelude') {
-      const prelude = withoutStringsAndUrls(token.text.toLowerCase());
-      if (prelude.startsWith('@')) {
-        const reason = firstMatch(AT_RULES, prelude);
-        if (reason) report(token, reason);
-        blocks.push(GROUPING_AT_RULE.test(prelude) ? 'group' : 'other');
-      } else if (parent === 'other') {
+      if (parent === 'other') {
         // Keyframe selectors (from, to, 50%) and similar.
         blocks.push('other');
+      } else if (parent === 'style') {
+        report(token, NESTING_REASON);
+        blocks.push('style');
+      } else if (text.startsWith('@')) {
+        report(token, firstMatch(AT_RULES, text));
+        blocks.push(GROUPING_AT_RULE.test(text) ? 'group' : 'other');
       } else {
-        const reason = parent === 'style' ? NESTING_REASON : firstMatch(SELECTOR_RULES, prelude);
-        if (reason) report(token, reason);
+        report(token, firstMatch(SELECTOR_RULES, text));
         blocks.push('style');
       }
-    } else if (token.text.startsWith('@')) {
+    } else if (text.startsWith('@')) {
       // A statement at-rule such as `@layer base;`.
-      const reason = firstMatch(AT_RULES, withoutStringsAndUrls(token.text.toLowerCase()));
-      if (reason) report(token, reason);
+      report(token, firstMatch(AT_RULES, text));
     } else {
-      const colon = token.text.indexOf(':');
+      const colon = text.indexOf(':');
       if (colon < 0) continue;
-      const property = token.text.slice(0, colon).trim().toLowerCase();
-      const value = withoutStringsAndUrls(token.text.slice(colon + 1).toLowerCase());
+      const property = text.slice(0, colon).trim();
+      const value = text.slice(colon + 1);
       const rule = DECLARATION_RULES.find(
         (r) => (!r.property || r.property.test(property)) && (!r.value || r.value.test(value)),
       );
-      if (rule) report(token, rule.reason);
+      report(token, rule?.reason);
     }
   }
   return findings;
+}
+
+function firstMatch(rules: TextRule[], text: string): string | undefined {
+  return rules.find((r) => r.pattern.test(text))?.reason;
 }
 
 interface Token {
@@ -238,6 +254,15 @@ function scan(css: string): Token[] {
       continue;
     }
     if (!text.trim() && !/\s/.test(ch)) start = line;
+    if (/^url\(\s*[^\s"']/i.test(css.slice(i, i + 32))) {
+      // Unquoted url(…) may hold ; { } (data: URLs); keep it whole.
+      const end = css.indexOf(')', i);
+      const stop = end < 0 ? css.length : end + 1;
+      line += countLines(css.slice(i, stop));
+      text += css.slice(i, stop);
+      i = stop - 1;
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       let j = i + 1;
       while (j < css.length && css[j] !== ch && css[j] !== '\n') j += css[j] === '\\' ? 2 : 1;
@@ -252,9 +277,9 @@ function scan(css: string): Token[] {
   return tokens;
 }
 
-/** Blanks quoted strings and url(…) so their contents do not match rules. */
-function withoutStringsAndUrls(value: string): string {
-  return value.replace(/"[^"]*"|'[^']*'|url\([^)]*\)/g, '""');
+/** Lower-cases a token and blanks strings and url(…) so their contents match no rule. */
+function normalized(text: string): string {
+  return text.toLowerCase().replace(/"[^"]*"|'[^']*'|url\([^)]*\)/g, '""');
 }
 
 function countLines(s: string): number {

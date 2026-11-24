@@ -11,7 +11,7 @@ The oldest TV we support runs webOS 4.0 with Chromium 53 ([ADR 0007](adr/0007-mi
 
 ## What `npm run lint` blocks
 
-`scripts/check-css.mjs` scans every `src/**/*.css` file with the rules in [`scripts/css-compat.ts`](../scripts/css-compat.ts) and fails with file, line and a replacement hint. Main groups:
+`scripts/check-css.mjs` scans every `src/**/*.css` file with the rules in [`scripts/css-compat.ts`](../scripts/css-compat.ts) and fails with file, line and a replacement hint. Main groups (the full list, with the Chrome version in every message, is in `css-compat.ts`):
 
 | Blocked | Needs | Use instead |
 |---|---|---|

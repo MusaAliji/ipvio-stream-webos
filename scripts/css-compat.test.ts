@@ -133,6 +133,39 @@ describe('findUnsupportedCss', () => {
     expect(findUnsupportedCss(css)).toEqual([]);
   });
 
+  it.each([
+    ['color: rgb(0, 0, 0, 0.5)', /four arguments/],
+    ['color: hsl(0, 0%, 0%, 0.5)', /four arguments/],
+    ['text-decoration-color: red', /text-decoration/],
+    ['text-decoration-style: dotted', /text-decoration/],
+  ])('flags "%s"', (declaration, reason) => {
+    expect(findUnsupportedCss(`.a { ${declaration}; }`)).toEqual([
+      { line: 1, text: declaration, reason: expect.stringMatching(reason) },
+    ]);
+  });
+
+  it('flags an at-rule nested in a style rule', () => {
+    expect(findUnsupportedCss('.a { @media (min-width: 1px) { color: red; } }')).toEqual([
+      { line: 1, text: '@media (min-width: 1px)', reason: expect.stringMatching(/nesting/i) },
+    ]);
+  });
+
+  it('keeps unquoted url() intact, even with ; { } inside', () => {
+    const css =
+      '.a { background: url(data:image/svg+xml;utf8,<svg>{}</svg>); }\n' + '.b { gap: 4px; }\n';
+
+    expect(findUnsupportedCss(css)).toEqual([
+      { line: 2, text: 'gap: 4px', reason: expect.any(String) },
+    ]);
+  });
+
+  it('accepts mask-type and comma rgba()/hsla() with four arguments', () => {
+    const css =
+      '.a { mask-type: alpha; color: rgba(0, 0, 0, 0.5); background: hsla(0, 0%, 0%, 0.5); }';
+
+    expect(findUnsupportedCss(css)).toEqual([]);
+  });
+
   it('accepts the prefixed forms Chromium 53 supports', () => {
     const css =
       '.a { -webkit-user-select: none; -webkit-appearance: none; ' +

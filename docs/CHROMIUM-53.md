@@ -13,23 +13,23 @@ The oldest TV we support runs webOS 4.0 with Chromium 53 ([ADR 0007](adr/0007-mi
 
 `scripts/check-css.mjs` scans every `src/**/*.css` file with the rules in [`scripts/css-compat.ts`](../scripts/css-compat.ts) and fails with file, line and a replacement hint. Main groups (the full list, with the Chrome version in every message, is in `css-compat.ts`):
 
-| Blocked | Needs | Use instead |
-|---|---|---|
-| `gap`, `row-gap`, `column-gap` (also in flexbox) | Chrome 84 | margins on the children |
-| `display: grid`, `grid-*`, `place-*` | Chrome 57 / 59 | flexbox, `align-*` / `justify-*` |
-| `aspect-ratio` | Chrome 88 | explicit width and height |
-| `inset`, `inset-*` | Chrome 87 | `top` / `right` / `bottom` / `left` |
-| logical properties (`margin-inline`, `padding-block`, `inline-size`, …) | Chrome 69–89 | physical properties |
-| `translate`, `rotate`, `scale` properties | Chrome 104 | `transform` |
-| `position: sticky`, `display: contents`, `display: flow-root` | Chrome 56 / 65 / 58 | – |
-| `clamp()`, `min()`, `max()`, `env()` | Chrome 79 / 69 | fixed values |
-| `#rgba` / `#rrggbbaa`, space-separated `rgb()` / `hsl()`, `oklch()`, `color-mix()` … | Chrome 62–123 | `rgba(r, g, b, a)` |
-| `dvh` / `svh` / container units | Chrome 105–108 | `vh` / `vw` / `px` |
-| unprefixed `user-select`, `appearance`, `clip-path`, `mask` | Chrome 54–120 | the `-webkit-` form |
-| `backdrop-filter`, `overscroll-behavior`, scroll snapping, `scroll-behavior`, `font-display`, `caret-color`, `accent-color`, `content-visibility` | Chrome 57–93 | – |
-| `:focus-visible`, `:focus-within`, `:is()`, `:where()`, `:has()`, `:not(a, b)`, `::marker`, `::placeholder` | Chrome 57–105 | `:focus`, written-out selectors, `::-webkit-input-placeholder` |
-| `@layer`, `@container`, `@property`, media range syntax `(width >= …)`, `@supports selector()` | Chrome 83–105 | `min-width` / `max-width` |
-| nested style rules | Chrome 112 | full selectors |
+| Blocked | Use instead |
+|---|---|
+| `gap`, `row-gap`, `column-gap` (also in flexbox) | margins on the children |
+| `display: grid`, `grid-*`, `place-*` | flexbox, `align-*` / `justify-*` |
+| `aspect-ratio` | explicit width and height |
+| `inset`, `inset-*` | `top` / `right` / `bottom` / `left` |
+| logical properties (`margin-inline`, `padding-block`, `inline-size`, …) | physical properties |
+| `translate`, `rotate`, `scale` properties | `transform` |
+| `position: sticky`, `display: contents`, `display: flow-root` | – |
+| `clamp()`, `min()`, `max()`, `env()` | fixed values |
+| `#rgba` / `#rrggbbaa`, space-separated `rgb()` / `hsl()`, `oklch()`, `color-mix()` … | `rgba(r, g, b, a)` |
+| `dvh` / `svh` / container units | `vh` / `vw` / `px` |
+| unprefixed `user-select`, `appearance`, `clip-path`, `mask` | the `-webkit-` form |
+| `backdrop-filter`, `overscroll-behavior`, scroll snapping, `scroll-behavior`, `font-display`, `caret-color`, `accent-color`, `content-visibility` | – |
+| `:focus-visible`, `:focus-within`, `:is()`, `:where()`, `:has()`, `:not(a, b)`, `::marker`, `::placeholder` | `:focus`, written-out selectors, `::-webkit-input-placeholder` |
+| `@layer`, `@container`, `@property`, media range syntax `(width >= …)`, `@supports selector()` | `min-width` / `max-width` |
+| nested style rules | full selectors |
 
 A new rule is a test in `scripts/css-compat.test.ts` first.
 

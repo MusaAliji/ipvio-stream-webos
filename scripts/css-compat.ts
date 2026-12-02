@@ -166,7 +166,8 @@ const NESTING_REASON = 'CSS nesting needs Chrome 112; write the full selector';
 /** At-rules whose block holds style rules, like the top level does. */
 const GROUPING_AT_RULE = /^@(media|supports|layer)\b/;
 
-type Block = 'style' | 'group' | 'other';
+/** `opaque`: a block whose children are not style rules (keyframes, `@font-face`); not checked. */
+type Block = 'style' | 'group' | 'opaque';
 
 export function findUnsupportedCss(css: string): CssFinding[] {
   const findings: CssFinding[] = [];
@@ -180,23 +181,17 @@ export function findUnsupportedCss(css: string): CssFinding[] {
     const text = normalized(token.text);
     if (token.kind === 'close') {
       blocks.pop();
-    } else if (token.kind === 'prelude') {
-      if (parent === 'other') {
-        // Keyframe selectors (from, to, 50%) and similar.
-        blocks.push('other');
-      } else if (parent === 'style') {
-        report(token, NESTING_REASON);
-        blocks.push('style');
-      } else if (text.startsWith('@')) {
-        report(token, firstMatch(AT_RULES, text));
-        blocks.push(GROUPING_AT_RULE.test(text) ? 'group' : 'other');
-      } else {
-        report(token, firstMatch(SELECTOR_RULES, text));
-        blocks.push('style');
-      }
+    } else if (token.kind === 'prelude' && parent !== 'group') {
+      // A block in a style rule is nesting; one in an opaque block (from, to, 50%) is not checked.
+      if (parent === 'style') report(token, NESTING_REASON);
+      blocks.push(parent);
     } else if (text.startsWith('@')) {
-      // A statement at-rule such as `@layer base;`.
+      // An at-rule block, or a statement such as `@layer base;`.
       report(token, firstMatch(AT_RULES, text));
+      if (token.kind === 'prelude') blocks.push(GROUPING_AT_RULE.test(text) ? 'group' : 'opaque');
+    } else if (token.kind === 'prelude') {
+      report(token, firstMatch(SELECTOR_RULES, text));
+      blocks.push('style');
     } else {
       const colon = text.indexOf(':');
       if (colon < 0) continue;
@@ -238,13 +233,21 @@ function scan(css: string): Token[] {
     text = '';
   };
 
-  for (let i = 0; i < css.length; i++) {
+  let i = 0;
+  /** Jumps past the next `closer` after `from` (or to the end), counting lines; returns the skipped text. */
+  const skipPast = (closer: string, from: number) => {
+    const end = css.indexOf(closer, from);
+    const stop = end < 0 ? css.length : end + closer.length;
+    const skipped = css.slice(i, stop);
+    line += countLines(skipped);
+    i = stop - 1;
+    return skipped;
+  };
+
+  for (; i < css.length; i++) {
     const ch = css[i]!;
     if (ch === '/' && css[i + 1] === '*') {
-      const end = css.indexOf('*/', i + 2);
-      const stop = end < 0 ? css.length : end + 2;
-      line += countLines(css.slice(i, stop));
-      i = stop - 1;
+      skipPast('*/', i + 2);
       text += ' ';
       continue;
     }
@@ -256,11 +259,7 @@ function scan(css: string): Token[] {
     if (!text.trim() && !/\s/.test(ch)) start = line;
     if (/^url\(\s*[^\s"']/i.test(css.slice(i, i + 32))) {
       // Unquoted url(…) may hold ; { } (data: URLs); keep it whole.
-      const end = css.indexOf(')', i);
-      const stop = end < 0 ? css.length : end + 1;
-      line += countLines(css.slice(i, stop));
-      text += css.slice(i, stop);
-      i = stop - 1;
+      text += skipPast(')', i);
       continue;
     }
     if (ch === '"' || ch === "'") {

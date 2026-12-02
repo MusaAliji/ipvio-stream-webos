@@ -34,7 +34,7 @@ Medium: if webOS 4 costs too much we raise the minimum to webOS 6 (decided in pl
 
 What changed:
 
-- "ES5 output" is read as "syntax Chromium 53 runs": Babel lowers only what Chrome 53 lacks (`async`/`await`, `??`, `?.`, object spread, class fields …) and keeps the ES2015 it supports (arrow functions, classes, `let`/`const`), which is smaller and faster than full ES5. Full ES5 would need a target older than webOS 4.
+- "ES5 output" is read as "syntax Chromium 53 runs": Babel lowers only what Chrome 53 lacks (`async`/`await`, `??`, `?.`, object spread, class fields …) and keeps the ES2015 it supports (arrow functions, classes, `let`/`const`), which is smaller and faster than full ES5. Full ES5 would need a target older than webOS 4. ADR 0007 is worded to match.
 - `@vitejs/plugin-legacy` 8.2.4 (dev dependency, exact pin) with `targets: ['chrome >= 53']` and `renderModernChunks: false`: Babel `preset-env` lowers the syntax, core-js polyfills the ES built-ins in use, SystemJS loads the entry. No terser needed (Vite ≥ 8.1.4 minifies legacy chunks itself). `build.cssTarget: 'chrome53'`.
 - The single IIFE output is gone; plugin-legacy needs its own (SystemJS) output format. `scripts/classic-script.ts` became `scripts/file-url-html.ts`: it drops `crossorigin` from script and link tags (plugin-legacy adds it, and a `file://` page refuses CORS-mode loads) and still fails the build if a module script appears.
 - `scripts/css-compat.ts` (blocklist of properties, values, selectors, at-rules and nesting Chromium 53 lacks; versions checked against caniuse-lite) and `scripts/check-css.mjs`, appended to `npm run lint`. No new dependency for the check.

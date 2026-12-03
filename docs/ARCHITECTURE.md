@@ -88,7 +88,8 @@ The rules are checked in review for now; there is no lint rule that enforces the
 
 `scripts/` today:
 
-- `classic-script.ts`: Vite build step that makes `index.html` load from `file://` (see [section 5](#5-build-and-packaging)), with `classic-script.test.ts`.
+- `file-url-html.ts`: Vite build step that makes `index.html` load from `file://` (see [section 5](#5-build-and-packaging)), with `file-url-html.test.ts`.
+- `css-compat.ts`: rules for CSS that Chromium 53 lacks, with `css-compat.test.ts`; `check-css.mjs` runs them over `src/**/*.css` in `npm run lint` ([`docs/CHROMIUM-53.md`](CHROMIUM-53.md)).
 - `appinfo.test.ts`: checks `public/appinfo.json` (app id, version equal to `package.json`, full HD web app with `disableBackHistoryAPI`, images present).
 - `ipk.mjs`: shared facts for the next two scripts (repository root, built `appinfo.json`, `.ipk` path).
 - `package.mjs`: `ares-package dist --outdir out`.
@@ -107,9 +108,9 @@ The rules are checked in review for now; there is no lint rule that enforces the
 Facts about the build ([`vite.config.ts`](../vite.config.ts)):
 
 - **Relative URLs** (`base: './'`), because webOS serves the app from `file://`.
-- **One IIFE bundle and a classic script.** On `file://` the page origin is `null`, so Chromium refuses module scripts and `crossorigin` requests. The bundle is built as one IIFE, and `scripts/classic-script.ts` rewrites the entry to `<script defer src=…>` and drops `crossorigin` from the stylesheet. The build fails if a module script is left, so the problem shows on the PC and not only on the TV.
+- **Legacy chunks only, no module scripts.** On `file://` the page origin is `null`, so Chromium refuses module scripts and `crossorigin` requests. `@vitejs/plugin-legacy` builds only legacy chunks (`renderModernChunks: false`): `index-legacy-*.js` as a SystemJS module and `polyfills-legacy-*.js` with core-js and the SystemJS loader. `index.html` loads the polyfills with a classic script and starts the entry with `System.import`. `scripts/file-url-html.ts` drops the `crossorigin` the plugin adds to those tags, and fails the build if a module script is left, so the problem shows on the PC and not only on the TV. CSS has no file of its own: the entry chunk injects it as a `<style>` element.
 - **Preact JSX** is compiled by Vite itself (`oxc.jsx` with `importSource: 'preact'`); there is no Preact Vite plugin.
-- **Build target**: still Vite's default (modern Chromium). T-004 adds `@vitejs/plugin-legacy` for ES5 output and polyfills on webOS 4 ([ADR 0001](adr/0001-preact-typescript-stack.md), [ADR 0007](adr/0007-minimum-webos-4.md)); whether the IIFE output and the classic-script step stay is decided there.
+- **Build target: Chromium 53** (webOS 4, [ADR 0007](adr/0007-minimum-webos-4.md)). plugin-legacy runs Babel `preset-env` with `chrome >= 53` over the bundle and adds the core-js polyfills it uses; `build.cssTarget` is `chrome53`. CSS is not lowered for you: `npm run lint` blocks CSS that Chromium 53 lacks, and DOM APIs are not polyfilled. What to watch for is in [`docs/CHROMIUM-53.md`](CHROMIUM-53.md) (T-004).
 - **Packaging** uses the webOS CLI (`@webos-tools/cli`, installed globally, not a project dependency). From T-016 the `.ipk` also contains the JS service.
 - **CI**: [`.github/workflows/build.yml`](../.github/workflows/build.yml) runs on pull requests into `dev` and `main`, on pushes to them, and by hand. It runs `npm ci`, installs the webOS CLI globally, then `npm run lint`, `npm test` and `npm run package`, and uploads the `.ipk` as a workflow artifact. Node, CLI and action versions are in the workflow. It uses Node 24 / npm 11, the `engines` minimum (npm 10 rejects the lockfile). `@emnapi/core` and `@emnapi/runtime` are explicit dev dependencies only to keep the lockfile valid on Linux: they are optional dependencies of `@rolldown/binding-wasm32-wasi` (Vite 8), which npm on Windows leaves out of `package-lock.json`, and `npm ci` on Linux refuses the lockfile without them ([T-003](tasks/T-003-ci-build.md)). Keep their version equal to what `@rolldown/binding-wasm32-wasi` asks for when Vite is upgraded.
 
@@ -120,7 +121,7 @@ Facts about the build ([`vite.config.ts`](../vite.config.ts)):
 Start of the web app as built today:
 
 1. The TV shows the webOS splash (`splash.png` on `bgColor`) and loads `index.html` from the installed app folder.
-2. The deferred classic script runs after the document is parsed; `src/main.tsx` renders `App` into `#app`.
+2. At the end of `<body>`, the polyfills script loads (core-js, SystemJS), then `System.import` loads the legacy entry chunk; `src/main.tsx` renders `App` into `#app`.
 3. `App` shows the hello screen. From T-010 the app shell takes over: startup order as in Android `StartupLogic`, screen priority as in `MainActivity.kt`, Back and exit handling, pause when the app is hidden (`visibilitychange`).
 
 Screen size: the page is laid out for 1920x1080. Design tokens and the Android scale `k` (design width 1658 px) arrive with T-005.
@@ -130,8 +131,8 @@ Screen size: the page is laid out for 1920x1080. Design tokens and the Android s
 ## 7. Testing
 
 - **Vitest** runs `src/**/*.test.{ts,tsx}` and `scripts/**/*.test.ts` (`npm test`). Ported Android tests keep their expected values unchanged; a port is done when they pass ([ADR 0002](adr/0002-hand-port-logic-with-tests-as-oracle.md)).
-- **Lint**: ESLint (flat config, `typescript-eslint` recommended, Prettier compatible) and the Prettier check (`npm run lint`). Prettier skips Markdown so the docs keep their formatting.
-- **Device**: the LG 55UR80003LJ (webOS 23), registered as `lgtv`. A device test counts only when it ran on the device; every pull request lists its device test steps (see the pull request template). Emulator smoke tests for webOS 4 and 6 come with T-004 and T-082.
+- **Lint**: ESLint (flat config, `typescript-eslint` recommended, Prettier compatible), the Prettier check and the Chromium 53 CSS check `scripts/check-css.mjs` (`npm run lint`). Prettier skips Markdown so the docs keep their formatting.
+- **Device**: the LG 55UR80003LJ (webOS 23), registered as `lgtv`. A device test counts only when it ran on the device; every pull request lists its device test steps (see the pull request template). Emulator smoke tests for webOS 4 and 6: steps in [`docs/CHROMIUM-53.md`](CHROMIUM-53.md); the full pass is T-082.
 
 ## 8. Data compatibility
 
@@ -161,7 +162,6 @@ Status is the one written in the ADR file; "–" means the file has none.
 
 ## 10. Open points
 
-- Build target and polyfills for Chromium 53 (T-004).
 - Node version of the JS service on webOS 4 and webOS 23 (T-016).
 - Player engine per format (T-012, T-013).
 - Whether the import rules of [section 3](#3-layers) get a lint rule once the layers exist (needs approval as a build change, [CLAUDE.md](../CLAUDE.md) section 6).

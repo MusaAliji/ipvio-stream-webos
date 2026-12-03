@@ -18,6 +18,7 @@ An issue is **unblocked** only if all its blockers are closed.
 Pick up to {{MAX_PARALLEL}} unblocked issues that can be worked on in parallel without touching the same files, lowest number first. Skip anything that needs maintainer approval under CLAUDE.md section 6 (dependency, CI/workflow, storage format, secrets changes) or is labelled `ready-for-human`.
 
 Branch names: `agent/issue-<number>-<short-slug>`.
+If a branch for the issue already exists (`git branch --list 'agent/issue-*'`), use that exact name: it holds work from an earlier run.
 
 Output exactly one block and nothing after it:
 

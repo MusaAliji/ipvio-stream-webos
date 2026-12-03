@@ -159,6 +159,7 @@ Status is the one written in the ADR file; "–" means the file has none.
 | [0006](adr/0006-parity-reference-and-gaps.md) | Android 1.4.8 is the reference; every difference is a recorded gap | – |
 | [0007](adr/0007-minimum-webos-4.md) | Minimum webOS 4.0 | accepted, to be confirmed in T-082 |
 | [0008](adr/0008-native-playback-first.md) | Native playback first, JavaScript engines only where native fails | proposed, decided by the spike T-012 |
+| [0009](adr/0009-fixed-viewport-scale.md) | Design scale on a fixed 1920×1080 viewport (2 CSS px per dp); display and text size behave as on Android | accepted |
 
 ## 10. Open points
 

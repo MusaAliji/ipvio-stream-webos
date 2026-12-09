@@ -10,9 +10,9 @@ Port `Secrets.kt`: playlists stored as `v1:iv:ct` (AES-GCM) under `ipvio/lists_e
 
 ## Acceptance criteria
 
-- [ ] Encrypt/decrypt round trip on the 55UR80.
+- [x] Encrypt/decrypt round trip on the 55UR80.
 - [ ] Fallback path tested in the webOS 4 emulator.
-- [ ] Nothing secret is logged.
+- [x] Nothing secret is logged.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
@@ -51,7 +51,10 @@ Maintainer, 2026-12-09 (PR #97):
 
 - PC (2026-12-09): `npm run lint`, `npm run typecheck`, `npm test` (18 files, 232 tests; new `src/data/secrets.test.ts`: round trip and token format, fresh IV, key kept across a restart, one key for overlapping first calls, fallback without `crypto.subtle`, fallback and retry when the key cannot be saved, tampered/foreign/malformed tokens) and `npm run package` pass.
 - Headless desktop Chrome on the built legacy bundle from `file://` (`index.html#secrets`, DevTools protocol, one profile, browser closed between runs): `crypto.subtle` exists on `file://`; round trip PASS; second start decrypts the token from the first (key kept in IndexedDB) PASS. With `crypto.subtle` hidden: "no key, plain text fallback", `plainFallback: true`.
-- 55UR80: **not run**. Emulator (webOS 4): **not run**.
+- 55UR80 (webOS 23, firmware 33.31.90, Chrome 120 web engine, app from `file://`), 2026-12-09, `npm run deploy`, page read through `ares-inspect` (DevTools protocol):
+  - First start: `crypto.subtle: yes`, `Round trip: PASS`, `plainFallback: false`.
+  - After `ares-launch --close` and a new launch: `Previous start: PASS` (the key in IndexedDB survived the restart), `Round trip: PASS`, `plainFallback: false`.
+- Emulator (webOS 4): **not run**. VirtualBox is not installed on the PC, so the fallback path on Chromium 53 (and whether Chromium 53 can store a `CryptoKey` in IndexedDB) is still untested. The fallback itself is covered by Vitest and headless Chrome with `crypto.subtle` hidden.
 
 ### Device test steps (55UR80)
 

@@ -64,7 +64,7 @@ Low. `localStorage` writes every 5 s while a movie plays (two small entries); a 
 
 - Fixed: `saveProgress` wrote episode and movie progress in every case; now Android's two branches with the `listed` flag. German log keys in this file replaced by the English labels. ARCHITECTURE `src/ui/` row and runtime step. The dev placeholder takes the store and profile from `App` instead of its own profile-0 shortcut. `WatchEntry` documents ms.
 - Not changed: a `PlayReq`-from-entry helper (no real caller yet, T-030/T-032 decide); the index tie-break written twice (two lines each); a branded type for episode keys; ported but uncalled `remove`, `removeAll`, `mark`, `clear`, `fraction`, `seasonEp` (approved scope); `entries()` stops at a float or numeric-string field where Android's `getLong` would coerce (Android never writes those).
-- Open question for the maintainer: on Android a movie in the playlist never gets `(0, 0)` progress from playback, so "Play again" on its Detail page appears only after marking it watched by hand. Ported as is; likely an Android bug.
+- On Android a movie in the playlist never gets `(0, 0)` progress from playback, so "Play again" on its Detail page appears only after marking it watched by hand (likely an Android bug). Maintainer, 2026-12-09: keep it as Android.
 
 ## Test results
 

@@ -72,7 +72,8 @@ results.
   hls.js live, hls.js HLS with the second player on the same stream (hls.js
   transmux worker from `file://`). Capabilities lists
   all codecs and engines.
-- 55UR80 and webOS 4 emulator: **not run** (the spike itself).
+- 55UR80 (2026-12-09, maintainer): the probe page loads and plays streams (build `c1a9f75`). Per-format, per-engine results not recorded yet: the matrix in `docs/spikes/playback.md` is still open.
+- webOS 4 emulator: **not run**.
 
 ## Device test steps (55UR80)
 

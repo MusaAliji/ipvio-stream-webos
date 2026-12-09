@@ -1,6 +1,6 @@
 # Spike: playback capability matrix (T-012)
 
-**Status:** probe ready, TV measurements open. Cells marked `?` are filled in
+**Status:** probe ready and confirmed running on the 55UR80 (maintainer, 2026-12-09); TV measurements open. Cells marked `?` are filled in
 from the 55UR80 (webOS 23) and the webOS 4 emulator. ADR 0008 stays
 "proposed" until then.
 

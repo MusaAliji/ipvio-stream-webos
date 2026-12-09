@@ -13,7 +13,7 @@ import { isRegistered, register } from './i18n-core';
 import { applyDirection } from './direction';
 
 export { CODES, NATIVE, type LangCode } from './codes';
-export { direction, indexForSystem, isRtl, translate } from './i18n-core';
+export { direction, indexForSetting, indexForSystem, isRtl, translate } from './i18n-core';
 export { applyDirection } from './direction';
 
 // Lazy loaders for the generated per-language dictionaries (no German file).

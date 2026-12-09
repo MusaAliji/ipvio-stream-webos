@@ -187,6 +187,15 @@ export function indexForSystem(code: string): number {
   return i >= 0 ? i : 1;
 }
 
+/**
+ * Language index for the language setting (Android `Lang.index`): a blank
+ * setting uses the device language [system], an unknown code is German.
+ */
+export function indexForSetting(setting: string, system: string): number {
+  if (setting.trim() === '') return indexForSystem(system);
+  return Math.max(0, (CODES as readonly string[]).indexOf(setting));
+}
+
 /** True when the language at [index] is written right-to-left (Arabic). */
 export function isRtl(index: number): boolean {
   const code = CODES[index];

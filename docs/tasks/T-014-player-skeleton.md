@@ -13,6 +13,12 @@ Fullscreen player screen on top of T-013: play/pause, seek, back, loading and er
 - [ ] A test URL list plays live and VOD from a debug screen.
 - [ ] Aspect modes equal Android.
 - [ ] Back returns to the previous screen and releases the decoder.
+- [ ] Hiding the app (Home key, app switch) pauses playback (`onVisibility`, from T-010).
+
+## Notes from T-010
+
+- Pause when the app is hidden: subscribe to `onVisibility` (`src/platform/lifecycle.ts`) and pause on `hidden` (Android pauses in `onStop`). The shell keeps the player open across a relaunch (`homeSignal`).
+- Back: register the player's Back with `useBack` (`src/ui/back.ts`); leaving calls `closePlayer` (`src/logic/nav-logic.ts`), which lands on Live TV for live and catch-up.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
 

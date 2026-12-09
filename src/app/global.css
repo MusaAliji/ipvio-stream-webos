@@ -33,3 +33,51 @@ body {
   font-size: 28px;
   opacity: 0.6;
 }
+
+/* App shell (T-010). Chromium 53 safe: flexbox with margins (no gap). */
+.shell {
+  position: relative;
+  height: 100%;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  padding: 16px 32px;
+  border-radius: var(--radius-m, 12px);
+  background: rgba(40, 40, 40, 0.92);
+  color: #ffffff;
+  font-size: var(--text-body, 28px);
+  white-space: nowrap;
+}
+
+/* Placeholder screens (src/app/placeholder.tsx), until the real screens exist. */
+.dev__state,
+.dev__log {
+  margin: 16px 0 0;
+  font-size: 24px;
+  color: var(--c-text-mid, #aaaaaa);
+}
+
+.dev__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 1600px;
+  margin-top: 32px;
+}
+
+.dev__btn {
+  margin: 8px;
+  padding: 12px 24px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-s, 8px);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 24px;
+}
+
+.dev__btn--focused {
+  border-color: var(--c-accent2, #86efac);
+}

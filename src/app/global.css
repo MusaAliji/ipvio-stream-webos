@@ -1,13 +1,13 @@
-/* Scaffold styles (T-001). Design tokens arrive with T-005. */
+/* Scaffold styles (T-001); design tokens (T-005) are CSS variables on :root. */
 html,
 body {
   margin: 0;
   width: 1920px;
   height: 1080px;
   overflow: hidden;
-  background: #01040e;
-  color: #ffffff;
-  font-family: sans-serif;
+  background: var(--c-bg, #01040e);
+  color: var(--c-text-hi, #ffffff);
+  font-family: var(--font-family, sans-serif);
 }
 
 #app {

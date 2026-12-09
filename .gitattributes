@@ -7,3 +7,5 @@
 *.jpg binary
 *.ico binary
 *.ipk binary
+*.otf binary
+*.ttf binary

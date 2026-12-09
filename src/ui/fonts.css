@@ -1,0 +1,63 @@
+/*
+ * Bundled fonts (T-005): Outfit (default) and Inter, both SIL Open Font
+ * License 1.1 (licenses/OFL_Outfit.txt, licenses/OFL_Inter.txt;
+ * THIRD_PARTY_NOTICES.md). The files live next to this CSS so Vite fingerprints
+ * them and emits relative URLs that load from file:// on the TV.
+ *
+ * No `font-display`: Chromium 53 (webOS 4, ADR 0007) lacks it. The files are
+ * local, so there is no swap period to manage.
+ */
+
+@font-face {
+  font-family: 'Outfit';
+  font-weight: 400;
+  font-style: normal;
+  src: url('./fonts/outfit_regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Outfit';
+  font-weight: 700;
+  font-style: normal;
+  src: url('./fonts/outfit_bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400;
+  font-style: normal;
+  src: url('./fonts/inter_regular.otf') format('opentype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 500;
+  font-style: normal;
+  src: url('./fonts/inter_medium.otf') format('opentype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 600;
+  font-style: normal;
+  src: url('./fonts/inter_semibold.otf') format('opentype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 700;
+  font-style: normal;
+  src: url('./fonts/inter_bold.otf') format('opentype');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 800;
+  font-style: normal;
+  src: url('./fonts/inter_extrabold.otf') format('opentype');
+}
+
+/* Equal-width digits so clock times do not "jitter" (PlayerTheme.kt `TNUM`). */
+.tnum {
+  font-feature-settings: 'tnum';
+}

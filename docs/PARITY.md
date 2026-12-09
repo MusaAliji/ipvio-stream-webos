@@ -26,5 +26,6 @@ Status values: **removed** (not on webOS), **replaced** (same need, different me
 | Recording to internal storage / USB | `Recorder.kt` | pending | Needs the JS service to write files; USB access unverified. | T-076, T-079 |
 | Dual view / multi view | `DualView.kt`, `MultiView.kt` | pending | TVs usually have one hardware video decoder. | T-077, T-080 |
 | Process restart | `RestartActivity` | replaced | `location.reload()`. | T-010 |
+| Font choices "Kompakt" and "Leicht" (shown untranslated, as on Android) | `General.kt` (`FONTS`) | partial | Android uses the device families `sans-serif-condensed` and `sans-serif-light`. webOS has no such families; the app asks for Roboto Condensed / Roboto Light and falls back to the TV's sans-serif, so these two choices can look like "System". The bundled defaults (Outfit, Inter) are identical to Android. | T-005 |
 
 Settings entries for removed features (VPN, DNS, Donate) are hidden. Their preference keys are still accepted in backups and ignored, so Android backups restore without errors.

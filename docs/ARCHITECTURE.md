@@ -64,7 +64,7 @@ Why these rules:
 
 - **Logic stays pure** so Vitest can run the ported Android tests unchanged, without a TV or a DOM ([ADR 0002](adr/0002-hand-port-logic-with-tests-as-oracle.md)). When a screen needs a decision (sorting, filtering, what Back does), the decision is a logic function and the screen calls it.
 - **webOS access goes through adapters** so screens, data and player code run in a desktop browser (`npm run dev`) and in tests, and so a webOS version difference is fixed in one place.
-- **The JS service is a separate program.** It runs on the TV's Node, which on webOS 4 is old (version recorded by T-016), so its code keeps to that language level and does not import web app modules. The web app reaches it only through the service client in `src/platform/`.
+- **The JS service is a separate program.** It runs on the TV's Node, which on webOS 4 is old (Node v0.12.2, table in [section 6](#6-runtime)), so its code keeps to that language level and does not import web app modules. The web app reaches it only through the service client in `src/platform/`.
 
 The rules are checked in review for now; there is no lint rule that enforces the import directions.
 

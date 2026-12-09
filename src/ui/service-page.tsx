@@ -21,7 +21,7 @@ export function ServicePage() {
 
   useEffect(() => {
     let last: { pid: unknown; at: number } | null = null;
-    const add = (s: string) =>
+    const logLine = (s: string) =>
       setLog((l) => [`${new Date().toLocaleTimeString()} ${s}`, ...l].slice(0, 16));
     const ping = (why: string) => {
       const t0 = Date.now();
@@ -30,17 +30,17 @@ export function ServicePage() {
           const since = last
             ? `${Math.round((t0 - last.at) / 1000)} s idle, ${r.pid === last.pid ? 'same process' : 'NEW process'}`
             : 'first call';
-          add(
+          logLine(
             `${why}: pid ${String(r.pid)}, uptime ${Number(r.uptime).toFixed(1)} s, ${Date.now() - t0} ms, ${since}`,
           );
           last = { pid: r.pid, at: Date.now() };
         },
-        (e: unknown) => add(`${why}: error ${String(e)}`),
+        (e: unknown) => logLine(`${why}: error ${String(e)}`),
       );
     };
     const probe = (i: number) => {
       const gap = GAPS[i];
-      if (gap === undefined) return add('Idle probe done');
+      if (gap === undefined) return logLine('Idle probe done');
       setTimeout(() => void ping(`probe ${gap} s`).then(() => probe(i + 1)), gap * 1000);
     };
 
@@ -52,7 +52,7 @@ export function ServicePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.keyCode === KEY.OK) void ping('OK');
       else if (e.keyCode === KEY.Green) {
-        add('Idle probe started');
+        logLine('Idle probe started');
         probe(0);
       }
     };

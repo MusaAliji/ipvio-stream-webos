@@ -10,7 +10,6 @@ function fakeBridge(reply: (uri: string, params: string) => object) {
       calls.push([uri, params]);
       setTimeout(() => this.onservicecallback?.(JSON.stringify(reply(uri, params))));
     }
-    cancel() {}
   }
   vi.stubGlobal('PalmServiceBridge', FakeBridge);
   return calls;

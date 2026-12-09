@@ -18,7 +18,7 @@ describe('JS service', () => {
   });
 
   it('declares exactly the methods service.js registers', () => {
-    const registered = [...source.matchAll(/service\.register\('(\w+)'/g)].map((m) => m[1]);
+    const registered = [...source.matchAll(/service\.register\(['"](\w+)['"]/g)].map((m) => m[1]);
     expect(services.services[0]?.commands.map((c) => c.name)).toEqual(registered);
   });
 });

@@ -11,8 +11,8 @@ Add the webOS JS service `com.ipvio.stream.webos.service` (Node, packaged in the
 ## Acceptance criteria
 
 - [x] App calls `ping` and shows the service Node version in a debug screen on the 55UR80.
-- [x] Service starts on demand and survives app suspend for the time we need (measured, documented).
-- [x] Node versions recorded in `docs/ARCHITECTURE.md`.
+- [x] Service starts on demand and survives app suspend for the time we need (measured, documented). Measured: it does not outlive its calls; it exits 5 s after the last one, visible or hidden, and restarts in about 1 s. Enough for one fallback request per call; longer work (T-063) needs an activity. **Maintainer to confirm this reading.**
+- [x] Node versions recorded in `docs/ARCHITECTURE.md`. Measured only on webOS 25 (the 55UR80 was updated); webOS 4 (v0.12.2) and webOS 23 (v12.22.2) are LG's documented values; the ES5 service has not run on Node 0.12 yet (T-082).
 
 ## Decisions (maintainer, 2026-12-10)
 
@@ -26,12 +26,18 @@ Add the webOS JS service `com.ipvio.stream.webos.service` (Node, packaged in the
 - `src/platform/luna.ts`: `lunaCall(uri, params)` (one call, rejects off the TV and on `returnValue: false` with `errorText`; keeps the bridge referenced until the answer) and `serviceCall(method, params)`; tests in `luna.test.ts`.
 - `src/ui/service-page.tsx` at `index.html#service`: Node version, ping log with pid, uptime, call time and idle seconds; pings on load, OK, hide and show; Green runs the idle probe (pings after 3, 4, 5, 6, 8, 10, 15, 30, 60 s idle).
 - `scripts/package.mjs` packages `dist` and `service`; `eslint.config.js` keeps the TypeScript configs off `service/` and parses it as ES5 with Node globals; `scripts/service.test.ts`.
-- Docs: `docs/ARCHITECTURE.md` (Node table, lifetime, layout rows), CHANGELOG.
+- Docs: `docs/ARCHITECTURE.md` (Node table, lifetime, layout rows), ADR 0003 pointer, CHANGELOG.
+
+## Review (two-axis, 2026-12-10)
+
+- Fixed: stale "version recorded by T-016" pointers (ARCHITECTURE section 3, ADR 0003); `shortcut:` comment for the missing `lunaCall` timeout; Node 0.12 built-ins in the notes; the command check accepts either quote; `logLine` name; unused fake `cancel`.
+- Not changed: `version` in `service/package.json` is a third copy of the app version (guarded by `service.test.ts`); the service id literal repeats (frozen id); the dev page's idle probe runs twice if Green is pressed twice and its timers outlive the page (dev only); `globalThis` relies on the core-js polyfill on Chromium 53, as `secrets.ts` does; commands are not `public` (only the app calls them).
+- For the maintainer: CLAUDE.md section 1 and `.github/pull_request_template.md` still say the 55UR80 runs webOS 23.
 
 ## Notes for later tasks
 
 - The service exits 5 s after its last answered call. Fallback requests (T-017 onwards) must not rely on state kept in the service; T-063 (phone remote server) must hold an ActivityManager activity or a subscription and measure how long webOS lets it run while the app is suspended.
-- Service code stays ES5 for Node v0.12.2 (webOS 4) unless the minimum moves (ADR 0007). Node 0.12 has `Promise` but no `fetch`; use `http`/`https`.
+- Service code stays ES5 for Node v0.12.2 (webOS 4) unless the minimum moves (ADR 0007). Lint checks syntax only, not built-ins: Node 0.12 has `Promise` but no `fetch`, `Object.assign` (use a loop), `Buffer.from` (use `new Buffer`) or `Array.prototype.includes`; use `http`/`https`.
 - The 55UR80 now runs webOS 25 (Node v16.20.2), not webOS 23 as CLAUDE.md says; webOS 23's Node v12 is not covered by a device.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)

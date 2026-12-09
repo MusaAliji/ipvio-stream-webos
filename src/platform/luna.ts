@@ -17,6 +17,7 @@ const SERVICE = 'com.ipvio.stream.webos.service';
 const pending = new Set<Bridge>();
 
 /** One call (no subscription). Rejects off the TV and when the answer has `returnValue: false`. */
+// shortcut: no timeout, a call the bus never answers stays pending; add one when fallback requests build on this (T-017).
 export function lunaCall(uri: string, params: object = {}): Promise<LunaResponse> {
   const Ctor = (globalThis as { PalmServiceBridge?: new () => Bridge }).PalmServiceBridge;
   if (!Ctor) return Promise.reject(new Error('Luna bus not available'));

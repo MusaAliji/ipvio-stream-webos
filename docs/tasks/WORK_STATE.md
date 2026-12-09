@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-013 Player engine interface and implementations (#13), branch `feat/T-013-player-engine`, committed locally, not pushed (no PR yet).
+- **Current task:** T-013 Player engine interface and implementations (#13), branch `feat/T-013-player-engine`, PR #101 into `dev`.
 - **Decisions (maintainer, 2026-12-09):** provisional engine table while the T-012 matrix is open (native first, dash.js for `.mpd`, mpegts.js for `.ts`, in `src/player/select.ts`); hls.js, mpegts.js, dashjs moved to dependencies; native (and dash.js) errors always retried as network errors, PARITY entry. Test seams agreed: pure logic plus `player.ts` with a fake engine.
 - **Done:** `src/logic/playback-logic.ts`, `player-logic.ts`, `buffer-logic.ts` (Android tests ported), `retry-logic.ts` (`PlayerScreen.kt` retry, watchdog, live-end rules); `src/player/` (`engine.ts`, `select.ts`, `video.ts`, `native.ts`, `hls.ts`, `mpegts.ts`, `dash.ts`, `engines.ts`, `player.ts` with `createPlayer`); `src/platform/network.ts`; probe uses `src/player/dash.ts`. Docs: task file, CHANGELOG, ARCHITECTURE, PARITY (two rows), spike doc (provisional table), notes in T-014, T-043, T-046, T-048, T-053.
 - **Review (two-axis, this session):** fixed decoder code 4006 → 4004 (checked in the Media3 jar), live-end counter reset per stream, resume position kept when a VOD fails before its first frame, named limits, "variant" wording. Not changed: details in the task file.
@@ -9,7 +9,7 @@
   - The T-012 matrix is still empty; the engine table is provisional and ADR 0008 stays proposed.
   - Whether webOS fires `online` after a network drop, and whether the engines run on Chromium 53, is unverified.
   - Links without an extension (raw TS on some Xtream/M3U servers) go to native; the matrix decides whether that plays.
-- **Next step:** maintainer reviews the branch and opens the PR (or asks the agent to push); device steps run with T-014's debug screen.
+- **Next step:** maintainer reviews PR #101; device steps run with T-014's debug screen.
 
 ## Previous task
 

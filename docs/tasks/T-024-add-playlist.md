@@ -14,6 +14,10 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 - [ ] The system keyboard opens on text fields and closes on Back.
 - [ ] Ported tests pass.
 
+## Notes from T-011
+
+- The Android text field (`Ui.kt` `Field`: focus highlights, OK starts editing and opens the keyboard, Up/Down leave the field, Done returns to the highlighted state, `password`, `number`, `autoOpen`, `height`) was not ported in T-011 because it needs the webOS virtual keyboard handling of this task. Port it here into `src/ui/components.tsx`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`AddPlaylistScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt)

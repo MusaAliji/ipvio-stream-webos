@@ -62,7 +62,7 @@ results.
 
 ## Test results
 
-- PC: typecheck, lint, Vitest (23 files, 262 tests), `npm run package` pass.
+- PC: typecheck, lint, Vitest (23 files, 262 tests), `npm run package` pass; after merging `dev` (T-011): 26 files, 282 tests, and the 9 headless cases pass again.
   `.ipk` 1.52 MB → 2.09 MB.
 - Headless desktop Chrome 158 on the built bundle from `file://` (DevTools
   protocol, scratch script): 9/9 cases play: native MP4, native http → https

@@ -12,6 +12,10 @@ Port language and region, view (sidebar position, labels, text and display size,
 
 - [ ] Every option changes the UI live as on Android.
 
+## Notes from T-011
+
+- `DesignPreviewPanel` (`src/ui/design-preview.tsx`) shows the current design. The design page passes `probe` (the highlighted, not yet chosen palette and its name); add the trial display size, font, text size and motion of `DesignPreview.kt` here, and place the panel fixed at the top right over the settings like `HomeScreen`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`ViewSettings.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/ViewSettings.kt)

@@ -85,6 +85,11 @@ export function buildThemeVars(opts: ThemeOptions = {}): Record<string, string> 
     '--pt-scrim-top': toCss(PT.ScrimTop),
     '--pt-scrim-bottom': toCss(PT.ScrimBottom),
 
+    // --- Units, for component CSS as calc(N * var(--dp)) ---
+    '--dp': px(dp(1, ui)),
+    '--sp': px(sp(1, ui, text)),
+    '--dpx': px(dpx(1, fitX)),
+
     // --- Spacing, radii, borders (dp -> px, scaled by display size) ---
     '--space-xs': px(dp(DS.SpaceXs, ui)),
     '--page-x': px(dp(DS.PageX, ui)),

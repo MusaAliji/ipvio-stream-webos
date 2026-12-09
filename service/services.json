@@ -1,0 +1,14 @@
+{
+  "id": "com.ipvio.stream.webos.service",
+  "description": "IPVIO Stream JS service",
+  "services": [
+    {
+      "name": "com.ipvio.stream.webos.service",
+      "description": "IPVIO Stream JS service",
+      "commands": [
+        { "name": "ping", "description": "Liveness: process id and uptime" },
+        { "name": "version", "description": "Node and service version" }
+      ]
+    }
+  ]
+}

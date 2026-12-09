@@ -13,10 +13,10 @@ A port of the Android IPVIO Stream app, reference version 1.4.8 (`f4a0360`), to 
  ┌────────────────────────────────────────────────────────┐
  │  Web app  com.ipvio.stream.webos                       │
  │  (system Chromium, loaded from file://)                │
- │        │  Luna bus (planned, T-016)                    │
+ │        │  Luna bus                                     │
  │        ▼                                               │
  │  JS service  com.ipvio.stream.webos.service            │
- │  (Node on the TV, same .ipk; planned, T-016)           │
+ │  (Node on the TV, same .ipk)                           │
  └────────────────────────────────────────────────────────┘
         │                                  │
         ▼                                  ▼
@@ -73,15 +73,15 @@ The rules are checked in review for now; there is no lint rule that enforces the
 | Path | Layer | Contents | Status |
 |---|---|---|---|
 | `index.html` | – | Page with the `#app` root, viewport 1920x1080 | built (T-001) |
-| `src/main.tsx` | UI | Entry: applies the theme's CSS variables, starts spatial navigation (`initFocus`), renders the dev pages (token preview at `#tokens`, key test at `#keys`, secrets check at `#secrets`, playback probe at `#playback`; the component gallery at `#components` also loads the UI language and Back handling) or, for the app: reads `ipvio_general`, loads the UI language and its direction, starts Back handling (`initBack`) and renders `App` into `#app`; loads the global and font CSS | built (T-001, T-005, T-006, T-009, T-010, T-011) |
+| `src/main.tsx` | UI | Entry: applies the theme's CSS variables, starts spatial navigation (`initFocus`), renders the dev pages (token preview at `#tokens`, key test at `#keys`, secrets check at `#secrets`, playback probe at `#playback`, JS service check at `#service`; the component gallery at `#components` also loads the UI language and Back handling) or, for the app: reads `ipvio_general`, loads the UI language and its direction, starts Back handling (`initBack`) and renders `App` into `#app`; loads the global and font CSS | built (T-001, T-005, T-006, T-009, T-010, T-011) |
 | `src/app/` | UI | `App.tsx` (app shell: screen priority from `MainActivity.kt`, Back and exit confirmation, relaunch, overlays slot), `placeholder.tsx` (dev stand-in for every screen until it is ported), `global.css` | built (T-001, T-010); each screen task replaces its placeholder case |
-| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | design tokens, scale, fonts and brand mark built (T-005); focus and keys built (T-006): `focus.ts` (Preact `useFocusable` on Norigin core, OK on release, long OK, Menu key, pointer hover and press, `setRtl`), key test page `keys-page.tsx`; `back.ts` (`useBack`, Compose `BackHandler` order, T-010); secrets check page `secrets-page.tsx` (T-009); shared components built (T-011): `icons.tsx` (all Android icons as SVG), `components.tsx` (buttons, badges, pills, option rows, steps, spinner, skeleton, status line), `cards.tsx` (poster and channel cards), `overlays.tsx` (option popup, card menu, dialog, toast, rendered into a layer on `<body>`), `loading-overlay.tsx`, `design-preview.tsx`, `virtual-grid.tsx` (virtualised grids and rows), gallery `gallery-page.tsx` at `#components`; player screen skeleton `player-screen.tsx` (T-014: video stage in the aspect mode, messages, play/pause, seek, minimal bar, pause while hidden; T-015: starts at `startMs`, saves the position every 5 s, when hidden and on close); playback spike probe `playback-page.tsx` with its test streams `playback-streams.ts` (T-012, throwaway; kept for the T-012 measurements, loads dash.js through `src/player/dash.ts`); screens planned per task |
+| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | design tokens, scale, fonts and brand mark built (T-005); focus and keys built (T-006): `focus.ts` (Preact `useFocusable` on Norigin core, OK on release, long OK, Menu key, pointer hover and press, `setRtl`), key test page `keys-page.tsx`; `back.ts` (`useBack`, Compose `BackHandler` order, T-010); secrets check page `secrets-page.tsx` (T-009); shared components built (T-011): `icons.tsx` (all Android icons as SVG), `components.tsx` (buttons, badges, pills, option rows, steps, spinner, skeleton, status line), `cards.tsx` (poster and channel cards), `overlays.tsx` (option popup, card menu, dialog, toast, rendered into a layer on `<body>`), `loading-overlay.tsx`, `design-preview.tsx`, `virtual-grid.tsx` (virtualised grids and rows), gallery `gallery-page.tsx` at `#components`; player screen skeleton `player-screen.tsx` (T-014: video stage in the aspect mode, messages, play/pause, seek, minimal bar, pause while hidden; T-015: starts at `startMs`, saves the position every 5 s, when hidden and on close); playback spike probe `playback-page.tsx` with its test streams `playback-streams.ts` (T-012, throwaway; kept for the T-012 measurements, loads dash.js through `src/player/dash.ts`); JS service check page `service-page.tsx` at `#service` (T-016); screens planned per task |
 | `src/logic/` | Logic | Ports of the Android `*Logic.kt` files with their tests | started (T-006): `long-ok.ts` (`Keys.kt` long OK); `nav-logic.ts` (screen priority, detail trail, Back, relaunch, exit) and `startup-logic.ts` (`StartupLogic.kt`) (T-010); `virtual-window.ts` (windowing and focus moves of virtual grids) and `card-logic.ts` (`initialsOf`) (T-011); `playback-logic.ts` (`PlaybackLogic.kt`), `player-logic.ts` (`PlayerLogic.kt`), `buffer-logic.ts` (`BufferLogic.byteLimit`) and `retry-logic.ts` (retry, watchdog and live-end rules and reconnect messages of `PlayerScreen.kt`) (T-013, T-014); `aspect-logic.ts` (`AspectLogic.kt` and the video area per aspect mode, T-014); `resume-logic.ts` (`ResumeLogic`: watched thresholds, episode progress format) and `recent-sort-logic.ts` (`RecentSortLogic.kt`) (T-015) |
 | `src/data/` | Data and player | Preferences mirror, IndexedDB, Java `String.hashCode()`, secrets, playlist store, source types, TV guide, metadata | started (T-008): preferences mirror, Java `String.hashCode()`, item ids, profile scoping; secrets at rest `secrets.ts` (T-009, key in IndexedDB `ipvio_secrets`); `general.ts` (`lang`, `confirm_exit`, `aspect` of `ipvio_general`, T-010, T-014); `watch.ts` ("Continue watching" `ipvio_watch`, episode progress `ipvio_eprog`, `ipvio_resumelog`, the player's `saveProgress`, T-015); playlist store, source types, TV guide, metadata planned (T-019 onwards) |
 | `src/player/` | Data and player | `PlayerEngine` interface, native and JavaScript engines | built (T-013): `engine.ts` (interface), `select.ts` (engine per format, provisional table until the T-012 matrix), `native.ts`, `hls.ts`, `mpegts.ts`, `dash.ts` (each its own lazy chunk, via `engines.ts`), `video.ts` (fresh `<video>` per stream, element events, tracks, stats), `player.ts` (`createPlayer`: one engine at a time, Android retry, watchdog, live-end and network-back reconnects) |
-| `src/platform/` | Platform adapters | Luna bus, keys, toast, lifecycle, JS service client | started (T-008): storage adapters (`localStorage`, IndexedDB); remote key codes `keys.ts` (T-006); `lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, exit, restart; T-010); `network.ts` (`online` event; T-013); Luna bus, toast, JS service client planned (T-016, T-040) |
+| `src/platform/` | Platform adapters | Luna bus, keys, toast, lifecycle, JS service client | started (T-008): storage adapters (`localStorage`, IndexedDB); remote key codes `keys.ts` (T-006); `lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, exit, restart; T-010); `network.ts` (`online` event; T-013); `luna.ts` (Luna calls over `PalmServiceBridge`, `serviceCall` for the JS service; T-016); toast planned (T-040) |
 | `src/i18n/` | – | Dictionaries generated from the Android `Dict*.kt` files; never edited by hand ([ADR 0005](adr/0005-dictionaries-generated-from-android.md)); `i18n-core.ts` translates (pure), `direction.ts` sets `dir`/`lang`, `index.ts` loads a language on demand | built (T-007) |
-| `service/` | JS service | `services.json`, `package.json`, service methods | planned (T-016) |
+| `service/` | JS service | `services.json`, `package.json`, service methods | started (T-016): `service.js` with `ping` (pid, uptime) and `version` (Node and service version), plain ES5 (linted as ES5) |
 | `public/` | – | Copied unchanged into `dist/`: `appinfo.json`, `icon.png` (80x80), `largeIcon.png` (130x130), `splash.png` (1920x1080) | built (T-001) |
 | `scripts/` | Build | Node and PowerShell scripts for the build, packaging and assets, run on the PC only; never bundled into the app | built (T-001, T-007) |
 | `docs/` | – | Plan, parity list, ADRs, task files, agent docs, this file | |
@@ -90,9 +90,10 @@ The rules are checked in review for now; there is no lint rule that enforces the
 
 - `file-url-html.ts`: Vite build step that makes `index.html` load from `file://` (see [section 5](#5-build-and-packaging)), with `file-url-html.test.ts`.
 - `css-compat.ts`: rules for CSS that Chromium 53 lacks, with `css-compat.test.ts`; `check-css.mjs` runs them over `src/**/*.css` in `npm run lint` ([`docs/CHROMIUM-53.md`](CHROMIUM-53.md)).
+- `service.test.ts`: checks `service/` (service id starts with the app id, version equal to `package.json`, the commands in `services.json` are the methods `service.js` registers).
 - `appinfo.test.ts`: checks `public/appinfo.json` (app id, version equal to `package.json`, full HD web app with `disableBackHistoryAPI`, images present).
 - `ipk.mjs`: shared facts for the next two scripts (repository root, built `appinfo.json`, `.ipk` path).
-- `package.mjs`: copies `THIRD_PARTY_NOTICES.md` and `licenses/` into `dist/` (the OFL fonts need them), then `ares-package dist --outdir out`.
+- `package.mjs`: copies `THIRD_PARTY_NOTICES.md` and `licenses/` into `dist/` (the OFL fonts need them), then `ares-package dist service --outdir out` (web app and JS service in one `.ipk`).
 - `deploy.mjs`: `ares-install` and `ares-launch` on the TV in `WEBOS_DEVICE` (default `lgtv`, the 55UR80).
 - `dict-to-json/`: `convert.mjs <android-stream-dir>` turns the Android `Dict*.kt` files into `src/i18n/<code>.json` after running the Android dictionary checks; the rules are in `dict-convert.ts`, with `dict-convert.test.ts`. Re-run after a parity sync (T-083).
 - `make-icons.ps1`: generates the icons and splash in `public/` from the Android launcher icon.
@@ -112,7 +113,7 @@ Facts about the build ([`vite.config.ts`](../vite.config.ts)):
 - **Legacy chunks only, no module scripts.** On `file://` the page origin is `null`, so Chromium refuses module scripts and `crossorigin` requests. `@vitejs/plugin-legacy` builds only legacy chunks (`renderModernChunks: false`): `index-legacy-*.js` as a SystemJS module and `polyfills-legacy-*.js` with core-js and the SystemJS loader. `index.html` loads the polyfills with a classic script and starts the entry with `System.import`. `scripts/file-url-html.ts` drops the `crossorigin` the plugin adds to those tags, and fails the build if a module script is left, so the problem shows on the PC and not only on the TV. CSS has no file of its own: the entry chunk injects it as a `<style>` element.
 - **Preact JSX** is compiled by Vite itself (`oxc.jsx` with `importSource: 'preact'`); there is no Preact Vite plugin.
 - **Build target: Chromium 53** (webOS 4, [ADR 0007](adr/0007-minimum-webos-4.md)). plugin-legacy runs Babel `preset-env` with `chrome >= 53` over the bundle and adds the core-js polyfills it uses; `build.cssTarget` is `chrome53`. CSS is not lowered for you: `npm run lint` blocks CSS that Chromium 53 lacks, and DOM APIs are not polyfilled. What to watch for is in [`docs/CHROMIUM-53.md`](CHROMIUM-53.md) (T-004).
-- **Packaging** uses the webOS CLI (`@webos-tools/cli`, installed globally, not a project dependency). From T-016 the `.ipk` also contains the JS service.
+- **Packaging** uses the webOS CLI (`@webos-tools/cli`, installed globally, not a project dependency). The `.ipk` also contains the JS service from `service/` (T-016).
 - **CI**: [`.github/workflows/build.yml`](../.github/workflows/build.yml) runs on pull requests into `dev` and `main`, on pushes to them, and by hand. It runs `npm ci`, installs the webOS CLI globally, then `npm run lint`, `npm test` and `npm run package`, and uploads the `.ipk` as a workflow artifact. Node, CLI and action versions are in the workflow. It uses Node 24 / npm 11, the `engines` minimum (npm 10 rejects the lockfile). `@emnapi/core` and `@emnapi/runtime` are explicit dev dependencies only to keep the lockfile valid on Linux: they are optional dependencies of `@rolldown/binding-wasm32-wasi` (Vite 8), which npm on Windows leaves out of `package-lock.json`, and `npm ci` on Linux refuses the lockfile without them ([T-003](tasks/T-003-ci-build.md)). Keep their version equal to what `@rolldown/binding-wasm32-wasi` asks for when Vite is upgraded.
 
 `public/appinfo.json` sets: app id `com.ipvio.stream.webos` (never changed after the first release, user data is bound to it), `type: web`, `resolution: 1920x1080`, `bgColor` and splash for the start, and `disableBackHistoryAPI: true` so the Back key reaches the app as a key event (code 461) instead of browser history; the app handles Back itself like Android (T-006, T-010).
@@ -128,13 +129,30 @@ Start of the web app as built today:
 
 Screen size: the page is laid out for 1920x1080. The design tokens and the Android scale `k` (design width 1658 px) are CSS variables on `:root` (`src/ui/theme.ts`); see [ADR 0009](adr/0009-fixed-viewport-scale.md).
 
-**JS service**: planned (T-016). Node versions on webOS 4 and webOS 23, and how long the service survives an app suspend, are recorded here by T-016.
+**JS service** (T-016): `service/service.js` on the TV's Node, started by webOS on the first Luna call (`luna://com.ipvio.stream.webos.service/<method>`, from the web app through `serviceCall` in `src/platform/luna.ts`).
+
+Node version per webOS TV version (LG "JS Service Basics", read 2026-12-10). The service code keeps to the lowest, so it is plain ES5 (no `const`/`let`, arrow functions or destructuring); ESLint parses `service/**/*.js` as ES5.
+
+| webOS TV | Node | Source |
+|---|---|---|
+| 4.x (our minimum) | v0.12.2 | LG docs; not measured (no webOS 4 emulator yet, T-082) |
+| 5.0, 6.0 | v8.12.0 | LG docs |
+| 22 / 23 | v12.21.0 / v12.22.2 | LG docs |
+| 24 | v16.19.1 | LG docs |
+| 25 | v16.20.2 | LG docs; **measured on the 55UR80** (2026-12-10): it was sold with webOS 23 and now runs webOS 25 (`sdkVersion` 10.3.2, firmware 33.31.90) |
+
+Lifetime, measured on the 55UR80 (2026-12-10, `#service` page, idle probe):
+
+- The service exits 5 s after its last answered call (same process after 4 s idle, a new one after 5 s), as LG's FAQ says (`webos-service` idle timer). This does not depend on the app: visible or hidden, the next call simply starts a new process.
+- Start on demand: first call after install 1.6 s, later cold starts 0.9–1.0 s; a call to the running service 7–8 ms.
+- From the hidden app (after the Home launcher opened): a call at the moment of hiding and one 60 s later were both answered (new process, about 0.9–1.6 s).
+- What this means: the app keeps no state in the service between calls, and each fallback request pays a cold start unless one came less than 5 s before. Work that must outlive a call (the phone remote server T-063, long downloads) holds a `webos-service` ActivityManager activity or a subscription and completes it when done; how long webOS lets such a service run while the app is suspended is measured by those tasks.
 
 ## 7. Testing
 
 - **Vitest** runs `src/**/*.test.{ts,tsx}` and `scripts/**/*.test.ts` (`npm test`). Ported Android tests keep their expected values unchanged; a port is done when they pass ([ADR 0002](adr/0002-hand-port-logic-with-tests-as-oracle.md)).
 - **Lint**: ESLint (flat config, `typescript-eslint` recommended, Prettier compatible), the Prettier check and the Chromium 53 CSS check `scripts/check-css.mjs` (`npm run lint`). Prettier skips Markdown so the docs keep their formatting.
-- **Device**: the LG 55UR80003LJ (webOS 23), registered as `lgtv`. A device test counts only when it ran on the device; every pull request lists its device test steps (see the pull request template). Emulator smoke tests for webOS 4 and 6: steps in [`docs/CHROMIUM-53.md`](CHROMIUM-53.md); the full pass is T-082.
+- **Device**: the LG 55UR80003LJ (sold with webOS 23, now on webOS 25 firmware, see [section 6](#6-runtime)), registered as `lgtv`. A device test counts only when it ran on the device; every pull request lists its device test steps (see the pull request template). Emulator smoke tests for webOS 4 and 6: steps in [`docs/CHROMIUM-53.md`](CHROMIUM-53.md); the full pass is T-082.
 
 ## 8. Data compatibility
 
@@ -165,6 +183,6 @@ Status is the one written in the ADR file; "–" means the file has none.
 
 ## 10. Open points
 
-- Node version of the JS service on webOS 4 and webOS 23 (T-016).
+- Node version of the JS service on webOS 4: v0.12.2 by LG's docs, not measured (T-082).
 - Player engine per format: provisional table in `src/player/select.ts` until the T-012 matrix is measured on the 55UR80 (ADR 0008 proposed).
 - Whether the import rules of [section 3](#3-layers) get a lint rule once the layers exist (needs approval as a build change, [CLAUDE.md](../CLAUDE.md) section 6).

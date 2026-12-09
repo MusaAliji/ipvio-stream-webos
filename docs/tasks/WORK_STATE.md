@@ -1,6 +1,17 @@
 # Work state
 
-- **Current task:** T-015 Playback positions and resume (#15), branch `feat/T-015-playback-positions`, PR #103 into `dev`.
+- **Current task:** T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`.
+- **Decisions (maintainer, 2026-12-10):** plan approved as proposed: service in plain ES5 (LG: Node v0.12.2 on webOS 4.x), `lunaCall` over `PalmServiceBridge` (no webOSTV.js dependency), dev page `#service`, `ares-package dist service`, ESLint parses `service/**/*.js` as ES5. Agent may install on the 55UR80.
+- **Done:** `service/` (`services.json`, `package.json`, `service.js` with `ping`/`version`), `src/platform/luna.ts` (+ test), `src/ui/service-page.tsx`, `scripts/service.test.ts`, `scripts/package.mjs`, `eslint.config.js`, `src/main.tsx`. Docs: task file, CHANGELOG, ARCHITECTURE (Node table, lifetime).
+- **Test results:** PC: typecheck, lint, Vitest (38 files, 383 tests), `npm run package` pass. 55UR80 (agent via `ares-inspect`): Node v16.20.2; service exits 5 s after its last call (4 s same pid, 5 s new); cold start 0.9–1.0 s (1.6 s after install), warm 7–8 ms; answers from the hidden app. Emulator: **not run**.
+- **Open problems:**
+  - The 55UR80 now runs webOS 25 (`sdkVersion` 10.3.2), not webOS 23 as CLAUDE.md section 1 says; webOS 23's Node v12 and Chromium 94 are not covered by a device. Maintainer to decide whether to update CLAUDE.md.
+  - Node v0.12.2 on webOS 4 is from LG's docs, not measured (no emulator).
+- **Next step:** maintainer reviews the PR.
+
+## Previous task
+
+- **T-015 Playback positions and resume (#15), branch `feat/T-015-playback-positions`, merged into `dev` (PR #103).**
 - **Decisions (maintainer, 2026-12-09):** scope approved as proposed: positions live in `ipvio_watch`, `ipvio_eprog`, `ipvio_resumelog` (Android `WatchStore`, `EpProgress`, `ResumeLog`); `ipvio_playback` (`PlaybackPrefs`, quality) moves to T-046; Android has no resume prompt, criteria reworded; next-episode entry to T-044, `WatchStore.target` to T-032. Test seams: `ResumeLogic`, `RecentSortLogic`, the stores over `memoryStore`; screen wiring in the browser and on the TV.
 - **Done:** `src/logic/resume-logic.ts` (+ `EpisodeLogicTest` cases), `src/logic/recent-sort-logic.ts` (+ `RecentSortLogicTest`, stable on Chromium 53), `src/data/watch.ts` (`watchStore`, `epProgress`, `resumeLog`, `saveProgress`) with tests; `PlayReq` `itemId`/`startMs`/`season`/`episode`; player saves every 5 s, when hidden and on close, starts at `startMs`; `App` gets `store`/`profile` from `main.tsx`; dev placeholder "Continue watching" row. Docs: task file, CHANGELOG, ARCHITECTURE, notes in T-030, T-032, T-034, T-044, T-046, T-052, T-058, T-063.
 - **Review (two-axis, this session):** fixed: `saveProgress` now follows Android's two branches (`listed` flag, `false` until T-019); German log keys in the docs; ARCHITECTURE rows; placeholder takes store/profile from `App`. Not changed: details in the task file. Android never writes `(0, 0)` progress for a movie that is in the playlist (likely an Android bug); maintainer (2026-12-09): keep it as Android.
@@ -10,7 +21,7 @@
   - `localStorage` is written every 5 s while a movie plays (two small entries).
 - **Next step:** maintainer reviews PR #103.
 
-## Previous task
+## Task before T-015
 
 - **T-014 Player screen skeleton with basic controls (#14), branch `feat/T-014-player-skeleton`, merged into `dev` (PR #102).**
 - **Decisions (maintainer, 2026-12-09):** live resume reloads instead of seeking to the live edge (PARITY entry); scope approved as proposed: skeleton only (OK play/pause, Left/Right ±10 s at once, media keys, minimal bar with Play/Pause and Aspect, Back, pause while hidden); `PlayReq` gets title and url; `General` reads `aspect`; the dev placeholder lists the test streams. Scrubbing, seek step, digits, zapping and the full OSD stay with T-041/T-042.

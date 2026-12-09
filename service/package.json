@@ -1,0 +1,7 @@
+{
+  "name": "com.ipvio.stream.webos.service",
+  "version": "0.0.1",
+  "description": "IPVIO Stream JS service",
+  "license": "GPL-3.0-only",
+  "main": "service.js"
+}

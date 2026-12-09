@@ -8,6 +8,9 @@
  */
 import { PlaybackErrorCodes as C, isPermanentHttp } from './player-logic';
 
+/** Why the player reconnects: fatal error, stuck buffering, live stream ended, network back. */
+export type RetryReason = 'error' | 'stuck' | 'ended' | 'online';
+
 /** What the watchdog sees on a tick. 'buffering' only counts while meant to play and not in error. */
 export type WatchState = 'buffering' | 'ready' | 'other';
 
@@ -84,4 +87,13 @@ export const RetryLogic = {
 
   /** The server ended a live stream (common with IPTV): reconnect, but not endlessly. */
   reconnectOnEnd: (live: boolean, ends: number): boolean => live && ends < 30,
+
+  /** The message for reconnect `n` of `max` (null = no limit shown), as a German key for `tr`. */
+  message(reason: RetryReason, n: number, max: number | null): string {
+    const count = max ? `${n}/${max}` : `${n}`;
+    if (reason === 'error') return `Verbindung unterbrochen – neuer Versuch (${count})`;
+    if (reason === 'stuck') return `Verbindung hängt – neuer Versuch (${count})`;
+    if (reason === 'ended') return 'Stream beendet – verbinde neu …';
+    return 'Verbindung wieder da – lade neu …';
+  },
 };

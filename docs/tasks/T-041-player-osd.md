@@ -13,6 +13,11 @@ Port the full OSD and panels: seek with configurable steps, digits jump to 0–9
 - [ ] Matches Android screenshots.
 - [ ] Key behaviour equals README "Good to know: remote control".
 
+## Notes from T-014
+
+- The skeleton is `src/ui/player-screen.tsx`: keys in `keys.current`, a minimal bar (`RoundButton` = `PRoundButton`, title, time line), the centre flash, aspect popup. Replace the bar with the full OSD and move the key table into a logic function.
+- To port: `stepSeek`/`repeatSeek` (jumps collected, executed after a pause, OK confirms, `ScrubCard`), turbo on a held Left/Right (held keys are ignored now, `shortcut:`), the `seek_step` setting (fixed 10 s now, `STEP_SEC`), digits 0–9 jump to 0–90 %, `handleBack` order (scrub, panel, bar, …), Down in the bar hides it, the Aspect entry in the menu panel (`Panel.ASPECT`, label without " (…)").
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlayerControls.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlayerControls.kt)

@@ -50,7 +50,7 @@ else if (root && location.hash === '#components') {
   initBack(exitApp);
   const start = () => {
     setRtl(isRtl(lang));
-    render(<App confirmExit={general.confirmExit} />, root);
+    render(<App confirmExit={general.confirmExit} aspect={general.aspect} />, root);
   };
   // A dictionary that fails to load leaves the German keys; the app still starts.
   setLanguage(lang).then(start, start);

@@ -1,6 +1,18 @@
 # Work state
 
-- **Current task:** T-013 Player engine interface and implementations (#13), branch `feat/T-013-player-engine`, PR #101 into `dev`.
+- **Current task:** T-014 Player screen skeleton with basic controls (#14), branch `feat/T-014-player-skeleton`, PR #102 into `dev`.
+- **Decisions (maintainer, 2026-12-09):** live resume reloads instead of seeking to the live edge (PARITY entry); scope approved as proposed: skeleton only (OK play/pause, Left/Right ±10 s at once, media keys, minimal bar with Play/Pause and Aspect, Back, pause while hidden); `PlayReq` gets title and url; `General` reads `aspect`; the dev placeholder lists the test streams. Scrubbing, seek step, digits, zapping and the full OSD stay with T-041/T-042.
+- **Done:** `src/logic/aspect-logic.ts` (+ `AspectLogicTest` port, `area` per mode), `RetryLogic.message` (+ test), `src/ui/player-screen.tsx`/`.css`, `App` renders the player for `nav.play`, `general.ts` `aspect`, placeholder stream row. Docs: task file (decisions, review, test results, device steps), CHANGELOG, ARCHITECTURE, notes in T-041, T-042, T-053.
+- **Review (two-axis, this session):** fixed: a reconnect or first load while hidden played in the background; FF/Rewind under the aspect popup; held media keys repeated; failure text translated twice; reconnect message moved to logic. Not changed: details in the task file.
+- **Test results:** PC: typecheck, lint, Vitest (33 files, 343 tests), `npm run package` pass. Headless desktop Chrome 158 on the built bundle from `file://`: 26/26 (VOD, live, seek, aspect, hide/show, Back frees the `<video>`, 404 retries and error). 55UR80 (agent via `ares-inspect`): 23/23 scripted checks, real app switch pauses and resumes (after fixing `onVisibility`: `document.hidden` is always false on webOS 23, now `visibilityState`), 10/10 open-and-Back rounds with the decoder freed. Maintainer: aspect modes look right, real Home key works. Not run: network unplug, FF/Rewind on a standard remote, own live `.ts`, T-013 steps. Emulator: **not run**.
+- **Open problems:**
+  - Whether `videoWidth/videoHeight` give the display ratio for anamorphic streams on webOS is unverified (Chromium applies the pixel ratio on the PC).
+  - The T-012 matrix and the T-013 device steps are still open; they run with this screen now.
+- **Next step:** maintainer reviews the PR; the remaining device steps (7, standard remote, own live `.ts`, T-013 steps) are optional before the merge.
+
+## Previous task
+
+- **T-013 Player engine interface and implementations (#13), branch `feat/T-013-player-engine`, merged into `dev` (PR #101).**
 - **Decisions (maintainer, 2026-12-09):** provisional engine table while the T-012 matrix is open (native first, dash.js for `.mpd`, mpegts.js for `.ts`, in `src/player/select.ts`); hls.js, mpegts.js, dashjs moved to dependencies; native (and dash.js) errors always retried as network errors, PARITY entry. Test seams agreed: pure logic plus `player.ts` with a fake engine.
 - **Done:** `src/logic/playback-logic.ts`, `player-logic.ts`, `buffer-logic.ts` (Android tests ported), `retry-logic.ts` (`PlayerScreen.kt` retry, watchdog, live-end rules); `src/player/` (`engine.ts`, `select.ts`, `video.ts`, `native.ts`, `hls.ts`, `mpegts.ts`, `dash.ts`, `engines.ts`, `player.ts` with `createPlayer`); `src/platform/network.ts`; probe uses `src/player/dash.ts`. Docs: task file, CHANGELOG, ARCHITECTURE, PARITY (two rows), spike doc (provisional table), notes in T-014, T-043, T-046, T-048, T-053.
 - **Review (two-axis, this session):** fixed decoder code 4006 → 4004 (checked in the Media3 jar), live-end counter reset per stream, resume position kept when a VOD fails before its first frame, named limits, "variant" wording. Not changed: details in the task file.
@@ -11,7 +23,7 @@
   - Links without an extension (raw TS on some Xtream/M3U servers) go to native; the matrix decides whether that plays.
 - **Next step:** maintainer reviews PR #101; device steps run with T-014's debug screen.
 
-## Previous task
+## Task before T-013
 
 - **T-012 Spike: playback capability matrix on the 55UR80 (#12, `ready-for-human`), branch `feat/T-012-playback-probe`, merged into `dev` (PR #100).** The agent part: tools and document; the measurements are the maintainer's.
 - **Decision (maintainer, 2026-12-09):** hls.js 1.7.5, mpegts.js 1.8.2 and dashjs 5.3.0 added as pinned devDependencies for the spike (they ship in the `.ipk` as lazy chunks; licences in `THIRD_PARTY_NOTICES.md` and `licenses/`).

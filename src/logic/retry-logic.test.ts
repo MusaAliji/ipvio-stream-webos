@@ -90,3 +90,12 @@ it('a live stream the server ended reconnects up to 30 times after 800 ms', () =
   expect(RetryLogic.reconnectOnEnd(true, 30)).toBe(false);
   expect(RetryLogic.reconnectOnEnd(false, 0)).toBe(false);
 });
+
+it('message per reconnect, as PlayerScreen.kt shows it (German key)', () => {
+  expect(RetryLogic.message('error', 2, 3)).toBe('Verbindung unterbrochen – neuer Versuch (2/3)');
+  expect(RetryLogic.message('error', 7, null)).toBe('Verbindung unterbrochen – neuer Versuch (7)');
+  expect(RetryLogic.message('stuck', 1, 2)).toBe('Verbindung hängt – neuer Versuch (1/2)');
+  expect(RetryLogic.message('stuck', 3, null)).toBe('Verbindung hängt – neuer Versuch (3)');
+  expect(RetryLogic.message('ended', 4, null)).toBe('Stream beendet – verbinde neu …');
+  expect(RetryLogic.message('online', 0, null)).toBe('Verbindung wieder da – lade neu …');
+});

@@ -24,8 +24,13 @@ export interface TopPage {
   id: string;
 }
 
-/** What plays; the full `PlayReq` joins with the player (T-014). */
+/**
+ * What plays (Android `PlayReq`, as far as the player uses it). Item id,
+ * resume position, episode, variants and catch-up join with their tasks.
+ */
 export interface PlayReq {
+  title: string;
+  url: string;
   /** Live or catch-up (Android `p.live || p.archive != null`). */
   live: boolean;
 }

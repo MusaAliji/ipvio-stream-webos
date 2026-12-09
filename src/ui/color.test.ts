@@ -16,12 +16,20 @@ describe('withAlpha', () => {
 });
 
 describe('lerp', () => {
-  it('blends per channel in sRGB', () => {
+  it('blends colour in Oklab like Compose lerp', () => {
     expect(lerp(0xff000000, WHITE, 0)).toBe(0xff000000 >>> 0);
     expect(lerp(0xff000000, WHITE, 1)).toBe(WHITE);
-    expect(toCss(lerp(0xff000000, WHITE, 0.5))).toBe('rgb(128, 128, 128)');
-    // Card = surf (IPVIO Navy #151B2A) lerp white 0.03.
-    expect(toCss(lerp(opaque(0x151b2a), WHITE, 0.03))).toBe('rgb(28, 34, 48)');
+    // Oklab L 0.5 is linear 0.125, not the sRGB midpoint 128.
+    expect(toCss(lerp(0xff000000, WHITE, 0.5))).toBe('rgb(99, 99, 99)');
+    // A 3 % step from black stays black, as on Android (sRGB would give 8).
+    expect(toCss(lerp(0xff000000, WHITE, 0.03))).toBe('rgb(0, 0, 0)');
+    // CardFocus = surf2 (IPVIO Navy #1F2739) lerp white 0.08.
+    expect(toCss(lerp(opaque(0x1f2739), WHITE, 0.08))).toBe('rgb(46, 54, 71)');
+  });
+
+  it('blends alpha linearly', () => {
+    // Primary button: Overlay3 (white at 0x33) lerp IPVIO green 0.32.
+    expect(toCss(lerp(0x33ffffff, opaque(0x4ade80), 0.32))).toBe('rgba(206, 246, 215, 0.4549)');
   });
 });
 

@@ -153,7 +153,8 @@ export function parseHex(text: string): number | null {
       .split('')
       .map((ch) => ch + ch)
       .join('');
-  if (!/^[0-9a-f]{6}$/i.test(t)) return null;
+  // Like Kotlin `toIntOrNull(16)`: a sign counts towards the 6 characters.
+  if (!/^[+-]?[0-9a-f]+$/i.test(t) || t.length !== 6) return null;
   return parseInt(t, 16);
 }
 

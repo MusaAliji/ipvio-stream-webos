@@ -73,9 +73,9 @@ The rules are checked in review for now; there is no lint rule that enforces the
 | Path | Layer | Contents | Status |
 |---|---|---|---|
 | `index.html` | – | Page with the `#app` root, viewport 1920x1080 | built (T-001) |
-| `src/main.tsx` | UI | Entry: renders `App` into `#app`, loads the global CSS | built (T-001) |
+| `src/main.tsx` | UI | Entry: applies the theme's CSS variables, renders `App` (or the token preview at `#tokens`) into `#app`, loads the global and font CSS | built (T-001, T-005) |
 | `src/app/` | UI | `App.tsx` (placeholder hello screen: logo, title, version from `appinfo.json`), `global.css` | built (T-001); the shell and screen routing replace the hello screen in T-010 |
-| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | planned (T-005, T-006, T-011, then per screen) |
+| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | design tokens, scale, fonts and brand mark built (T-005); the rest planned (T-006, T-011, then per screen) |
 | `src/logic/` | Logic | Ports of the Android `*Logic.kt` files with their tests | planned (first ports in T-007, T-008) |
 | `src/data/` | Data and player | Preferences mirror, IndexedDB, Java `String.hashCode()`, secrets, playlist store, source types, TV guide, metadata | planned (T-008, T-009, T-019 onwards) |
 | `src/player/` | Data and player | `PlayerEngine` interface, native and JavaScript engines | planned (T-013, after the spike T-012) |
@@ -124,7 +124,7 @@ Start of the web app as built today:
 2. At the end of `<body>`, the polyfills script loads (core-js, SystemJS), then `System.import` loads the legacy entry chunk; `src/main.tsx` renders `App` into `#app`.
 3. `App` shows the hello screen. From T-010 the app shell takes over: startup order as in Android `StartupLogic`, screen priority as in `MainActivity.kt`, Back and exit handling, pause when the app is hidden (`visibilitychange`).
 
-Screen size: the page is laid out for 1920x1080. Design tokens and the Android scale `k` (design width 1658 px) arrive with T-005.
+Screen size: the page is laid out for 1920x1080. The design tokens and the Android scale `k` (design width 1658 px) are CSS variables on `:root` (`src/ui/theme.ts`); see [ADR 0009](adr/0009-fixed-viewport-scale.md).
 
 **JS service**: planned (T-016). Node versions on webOS 4 and webOS 23, and how long the service survives an app suspend, are recorded here by T-016.
 

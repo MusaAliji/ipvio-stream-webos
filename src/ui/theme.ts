@@ -1,16 +1,16 @@
 /**
  * Builds the CSS custom properties that carry the design tokens, so a theme or
  * scale change is one write to the document root and the whole app follows
- * (CLAUDE.md T-005: "expose everything as CSS variables so themes switch at
- * runtime"). [buildThemeVars] is pure and tested; [applyTheme] is the only
- * part that touches the DOM.
+ * (T-005: "expose everything as CSS variables so themes switch at runtime").
+ * [buildThemeVars] reads the live `Look` but has no DOM access, and is tested
+ * in `theme.test.ts`; [applyTheme] is the only part that touches the DOM.
  */
 
 import { opaque, toCss } from './color';
 import { fontStack } from './fonts';
 import { Look } from './look';
 import { DS, Muted, PT, Tok, rowFocus } from './tokens';
-import { dp, dpx, sp } from './scale';
+import { SCREEN_HEIGHT, SCREEN_WIDTH, dp, dpx, fitInset, sp } from './scale';
 
 export interface ThemeOptions {
   /** Display-size setting index; defaults to the live `Look.uiScale`. */
@@ -19,6 +19,9 @@ export interface ThemeOptions {
   textScaleIdx?: number;
   /** Font choice index (General.fontIdx); 0 = Outfit. */
   fontIdx?: number;
+  /** "Adjust screen" inset per side in percent (General.fitX / fitY); 0 = none. */
+  fitX?: number;
+  fitY?: number;
 }
 
 /** A CSS length in px, trimmed to 3 decimals. */
@@ -33,6 +36,7 @@ export function buildThemeVars(opts: ThemeOptions = {}): Record<string, string> 
   const ui = opts.uiScale ?? Look.uiScale;
   const text = opts.textScaleIdx ?? 1;
   const font = opts.fontIdx ?? 0;
+  const fitX = opts.fitX ?? 0;
   const col = (rgb: number): string => toCss(opaque(rgb));
 
   return {
@@ -93,9 +97,13 @@ export function buildThemeVars(opts: ThemeOptions = {}): Record<string, string> 
     '--border': px(dp(DS.Border, ui)),
     '--focus-border': px(dp(DS.FocusBorder, ui)),
 
+    // --- "Adjust screen" inset around the main layout (not the player) ---
+    '--fit-x': px(fitInset(fitX, SCREEN_WIDTH)),
+    '--fit-y': px(fitInset(opts.fitY ?? 0, SCREEN_HEIGHT)),
+
     // --- Sidebar (design px -> px, independent of display size) ---
-    '--sidebar-collapsed': px(dpx(DS.SidebarCollapsed)),
-    '--sidebar-open': px(dpx(DS.SidebarOpen)),
+    '--sidebar-collapsed': px(dpx(DS.SidebarCollapsed, fitX)),
+    '--sidebar-open': px(dpx(DS.SidebarOpen, fitX)),
 
     // --- Font sizes (sp -> px, scaled by display size and text size) ---
     '--text-caption': px(sp(DS.TextCaption, ui, text)),
@@ -118,11 +126,9 @@ export function buildThemeVars(opts: ThemeOptions = {}): Record<string, string> 
   };
 }
 
-/** Writes the theme's CSS variables onto an element (default `:root`). */
-export function applyTheme(
-  opts: ThemeOptions = {},
-  root: HTMLElement = document.documentElement,
-): void {
+/** Writes the theme's CSS variables onto `:root`. */
+export function applyTheme(opts: ThemeOptions = {}): void {
   const vars = buildThemeVars(opts);
+  const root = document.documentElement;
   for (const name in vars) root.style.setProperty(name, vars[name]!);
 }

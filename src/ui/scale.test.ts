@@ -6,6 +6,7 @@ import {
   dp,
   dpx,
   displayFactor,
+  fitInset,
   kFor,
   sp,
   spx,
@@ -28,6 +29,22 @@ describe('k scaling (DesignK.kt)', () => {
     expect(DENSITY).toBe(2);
     expect(DESIGN_WIDTH).toBe(1658);
     expect(SCREEN_WIDTH).toBe(1920);
+  });
+});
+
+describe('"Adjust screen" inset (General.fitX / fitY)', () => {
+  it('truncates the per-side inset to whole pixels and clamps to 0..10 %', () => {
+    expect(fitInset(0, SCREEN_WIDTH)).toBe(0);
+    expect(fitInset(1, SCREEN_WIDTH)).toBe(19); // 19.2
+    expect(fitInset(5, 1080)).toBe(54);
+    expect(fitInset(99, SCREEN_WIDTH)).toBe(192);
+  });
+
+  it('shrinks k and the design-pixel grid to the inner width', () => {
+    // 5 % per side: 1920 - 2 * 96 = 1728 px wide.
+    expect(kFor(1, 5)).toBeCloseTo(1728 / (DENSITY * 0.85) / DESIGN_WIDTH, 12);
+    expect(dpx(DESIGN_WIDTH, 5)).toBe(1728);
+    expect(kFor(1, 0)).toBe(kFor(1));
   });
 });
 

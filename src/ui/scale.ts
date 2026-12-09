@@ -45,12 +45,25 @@ export function textFactor(textScaleIdx: number): number {
 }
 
 /**
- * `Design.k`: dp per design pixel, as Android computes it in `MainActivity`
- * from the scaled screen width (`scaledWidthDp / 1658`). At the default
- * display size (85 %) this is 0.68, the value baked into `DesignK.kt`.
+ * "Adjust screen" inset in CSS px (General.fitX / fitY: percent of the screen
+ * per side, 0..10). Android shrinks the main layout by it while no video plays
+ * (`fitScreenInset`), truncating to whole pixels.
  */
-export function kFor(uiScale: number): number {
-  return BASE_WIDTH_DP / displayFactor(uiScale) / DESIGN_WIDTH;
+export function fitInset(percent: number, size: number): number {
+  return Math.floor((size * Math.min(Math.max(percent, 0), 10)) / 100);
+}
+
+/** Width of the main layout in CSS px after the "Adjust screen" side inset. */
+const layoutWidth = (fitX: number): number => SCREEN_WIDTH - 2 * fitInset(fitX, SCREEN_WIDTH);
+
+/**
+ * `Design.k`: dp per design pixel, as Android computes it in `MainActivity`
+ * from the scaled layout width (`maxWidth.value / 1658`, after the fit inset).
+ * At the default display size (85 %) and no inset this is 0.68, the value
+ * baked into `DesignK.kt`.
+ */
+export function kFor(uiScale: number, fitX = 0): number {
+  return layoutWidth(fitX) / (DENSITY * displayFactor(uiScale)) / DESIGN_WIDTH;
 }
 
 /** Android dp -> CSS px at the given display size. */
@@ -60,10 +73,11 @@ export function dp(value: number, uiScale: number): number {
 
 /**
  * Design pixels -> CSS px. Independent of the display size: `k` shrinks as the
- * density grows, so the two factors cancel and equal `value * 1920 / 1658`.
+ * density grows, so the two factors cancel and equal `value * width / 1658`,
+ * where width is the layout width after the fit inset (1920 without one).
  */
-export function dpx(value: number): number {
-  return (value * SCREEN_WIDTH) / DESIGN_WIDTH;
+export function dpx(value: number, fitX = 0): number {
+  return (value * layoutWidth(fitX)) / DESIGN_WIDTH;
 }
 
 /**
@@ -77,18 +91,13 @@ export function typeSize(v: number, k: number): number {
 }
 
 /** Design-pixel font size -> CSS px, with both settings applied. */
-export function spx(v: number, uiScale: number, textScaleIdx: number): number {
-  return typeSize(v, kFor(uiScale)) * DENSITY * displayFactor(uiScale) * textFactor(textScaleIdx);
+export function spx(v: number, uiScale: number, textScaleIdx: number, fitX = 0): number {
+  return (
+    typeSize(v, kFor(uiScale, fitX)) * DENSITY * displayFactor(uiScale) * textFactor(textScaleIdx)
+  );
 }
 
 /** Fixed sp font size (e.g. `DS.TextBody`) -> CSS px, with both settings applied. */
 export function sp(value: number, uiScale: number, textScaleIdx: number): number {
   return value * DENSITY * displayFactor(uiScale) * textFactor(textScaleIdx);
 }
-
-/** Mutable design scale the screens read, like the Android `Design` object. */
-export const Design = {
-  WIDTH: DESIGN_WIDTH,
-  /** dp per design pixel; set from the display size (default 85 % -> 0.68). */
-  k: kFor(1),
-};

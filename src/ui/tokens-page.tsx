@@ -8,6 +8,8 @@ import './tokens-page.css';
  * brand green #4ADE80 on navy #0B0F19 - plus the spacing, radii and type
  * tokens, all through the CSS variables from `theme.ts`. Reached at
  * `index.html#tokens`; not part of the shipped app shell (that is T-010).
+ * Its labels are English developer text, not UI strings, so they do not come
+ * from the dictionaries (CLAUDE.md section 4).
  */
 
 const SPACES: [string, string][] = [

@@ -10,6 +10,7 @@ applyTheme();
 
 const root = document.getElementById('app');
 if (root) {
-  // Dev-only token preview at index.html#tokens; the app shell is T-010.
+  // Dev-only token preview at index.html#tokens, kept in the build so it can be
+  // checked on the TV; the app shell is T-010.
   render(location.hash === '#tokens' ? <TokenPage /> : <App />, root);
 }

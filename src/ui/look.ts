@@ -98,6 +98,8 @@ export const MOTION = ['Aus', 'Dezent', 'Normal'];
 export const SCALES = ['Automatisch', '85 %', '100 %', '115 %', '130 %'];
 
 const coerceIn = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const bgOf = (i: number): BgPreset => BGS[coerceIn(i, 0, BGS.length - 1)]!;
+const isPreset = (acc: number): boolean => acc >= 0 && acc < ACCENTS.length;
 
 /**
  * The live design state. A plain object, mirroring the Android `Look` object;
@@ -119,14 +121,12 @@ export const Look = {
   },
 
   bgRgb(): number {
-    return BGS[coerceIn(this.bgIdx, 0, BGS.length - 1)]!.bg;
+    return bgOf(this.bgIdx).bg;
   },
 
   /** Colour 1: the preset, or exactly the chosen custom colour. */
   fillRgb(): number {
-    return this.accentIdx >= 0 && this.accentIdx < ACCENTS.length
-      ? ACCENTS[this.accentIdx]!.fill
-      : this.custom;
+    return this.palette().fill;
   },
 
   /** Colour 2 automatic: derived from colour 1 to read well on the background. */
@@ -136,20 +136,17 @@ export const Look = {
 
   /** Colour 2: the preset, the chosen custom colour 2, or automatic. */
   highRgb(): number {
-    if (this.accentIdx >= 0 && this.accentIdx < ACCENTS.length)
-      return ACCENTS[this.accentIdx]!.highlight;
-    if (this.custom2 >= 0) return this.custom2;
-    return this.autoHighRgb();
+    return this.palette().high;
   },
 
   get bg(): number {
-    return BGS[coerceIn(this.bgIdx, 0, BGS.length - 1)]!.bg;
+    return this.bgRgb();
   },
   get surf(): number {
-    return BGS[coerceIn(this.bgIdx, 0, BGS.length - 1)]!.surf;
+    return bgOf(this.bgIdx).surf;
   },
   get surf2(): number {
-    return BGS[coerceIn(this.bgIdx, 0, BGS.length - 1)]!.surf2;
+    return bgOf(this.bgIdx).surf2;
   },
   get accent1(): number {
     return this.fillRgb();
@@ -170,10 +167,10 @@ export const Look = {
     const acc = accent ?? this.accentIdx;
     const c1 = cust ?? this.custom;
     const c2 = cust2 ?? this.custom2;
-    const b = BGS[coerceIn(bgI ?? this.bgIdx, 0, BGS.length - 1)]!;
-    const fill = acc >= 0 && acc < ACCENTS.length ? ACCENTS[acc]!.fill : c1;
+    const b = bgOf(bgI ?? this.bgIdx);
+    const fill = isPreset(acc) ? ACCENTS[acc]!.fill : c1;
     let high: number;
-    if (acc >= 0 && acc < ACCENTS.length) high = ACCENTS[acc]!.highlight;
+    if (isPreset(acc)) high = ACCENTS[acc]!.highlight;
     else if (c2 >= 0) high = c2;
     else high = accentFromRgb(c1, b.bg)[1];
     return { bg: b.bg, surf: b.surf, surf2: b.surf2, fill, high, onFill: onAccentOf(fill) };

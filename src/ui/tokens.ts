@@ -8,7 +8,7 @@
  * text-size settings apply.
  */
 
-import { BLACK, WHITE, lerp, opaque, withAlpha } from './color';
+import { WHITE, lerp, opaque, withAlpha } from './color';
 import { Look } from './look';
 
 /** Metadata grey; contrast >= 6:1 on all surfaces (Android round 17). */
@@ -143,5 +143,3 @@ export const PT = {
   RowHeight: 52,
   RowGap: 4,
 } as const;
-
-export { BLACK, WHITE };

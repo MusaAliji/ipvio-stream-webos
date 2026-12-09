@@ -2,7 +2,7 @@
 
 IPVIO Stream for webOS bundles the third-party components listed below. The
 full licence texts are in [`licenses/`](licenses/). This file and those licences
-ship inside the `.ipk`.
+ship inside the `.ipk` (`scripts/package.mjs` copies them into `dist/`).
 
 The application's own source is GPL-3.0-only (see [`LICENSE`](LICENSE)). Build-
 and test-time dependencies declared in `package.json` are not redistributed in

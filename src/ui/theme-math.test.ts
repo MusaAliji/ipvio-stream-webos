@@ -94,6 +94,9 @@ describe('parseHex and hexOf', () => {
     expect(parseHex('2f6fe0')).toBe(0x2f6fe0);
     expect(parseHex('  #4ade80 ')).toBe(0x4ade80);
     expect(parseHex('26E')).toBe(0x2266ee);
+    // Kotlin toIntOrNull(16) takes a sign within the 6 characters.
+    expect(parseHex('-12345')).toBe(-0x12345);
+    expect(parseHex('+12345')).toBe(0x12345);
   });
 
   it('rejects malformed input', () => {

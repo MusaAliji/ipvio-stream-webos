@@ -56,3 +56,8 @@
   font-style: normal;
   src: url('./fonts/inter_extrabold.otf') format('opentype');
 }
+
+/* Equal-width digits so clock times do not "jitter" (PlayerTheme.kt `TNUM`). */
+.tnum {
+  font-feature-settings: 'tnum';
+}

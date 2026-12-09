@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { secrets } from '../data/secrets';
+import { localStorageStore } from '../platform/storage';
 
 /**
  * Dev-only check of secrets at rest (T-009 acceptance), at `index.html#secrets`:
@@ -10,11 +11,13 @@ import { secrets } from '../data/secrets';
  */
 
 const PROBE = 'T-009 probe http://user:pass@example.invalid/get.php';
-const SAVED = 'ipvio_dev_secrets_probe';
+// Outside the `ipvio_*` names, so no preference file or backup ever sees it.
+const SAVED = 'dev_secrets_probe';
+const store = localStorageStore();
 
 async function check(): Promise<string[]> {
   const lines = [`crypto.subtle: ${globalThis.crypto?.subtle ? 'yes' : 'no'}`];
-  const previous = localStorage.getItem(SAVED);
+  const previous = store.getItem(SAVED);
   lines.push(
     previous === null
       ? 'Previous start: no token saved yet (restart the app to check)'
@@ -22,10 +25,10 @@ async function check(): Promise<string[]> {
   );
   const token = await secrets.encrypt(PROBE);
   if (token === null) {
-    localStorage.removeItem(SAVED);
+    store.removeItem(SAVED);
     lines.push('Round trip: no key, plain text fallback');
   } else {
-    localStorage.setItem(SAVED, token);
+    store.setItem(SAVED, token);
     lines.push(`Round trip: ${(await secrets.decrypt(token)) === PROBE ? 'PASS' : 'FAIL'}`);
   }
   lines.push(`plainFallback: ${secrets.plainFallback}`);

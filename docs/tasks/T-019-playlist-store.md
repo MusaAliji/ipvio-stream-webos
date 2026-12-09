@@ -8,6 +8,8 @@
 
 Port `PlaylistStore` and the cache format (`pl_<hash>`, `.cu` catch-up info) into IndexedDB, with counts, added dates and a memory budget for very large playlists (`Mem.kt`). Parsing streams line by line (`LinePump`) so 200 MB lists never sit in memory as one string.
 
+Saved playlists use the secrets module from T-009 like Android `PlaylistStore.kt`: `lists_enc` (encrypted) with `lists` (plain text) as the fallback, `pending_enc`/`pending` for the remembered load job, `lists_enc_unreadable` to keep an undecryptable list, and a Diagnostics report when `lists_enc` cannot be decrypted.
+
 ## Acceptance criteria
 
 - [ ] A 100,000-item playlist loads on the 55UR80 within a documented time and memory budget.

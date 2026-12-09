@@ -8,9 +8,10 @@ import type { LargeStore } from '../platform/large-store';
  * non-extractable WebCrypto key kept in [keyStore] (IndexedDB on the TV), so
  * it never leaves the device.
  *
- * Without `crypto.subtle` (insecure context, old Chromium) or without a stored
- * key, `encrypt` resolves to null and sets [Secrets.plainFallback]; the caller
- * then stores plain text as before, so nothing is ever lost. Nothing here logs.
+ * Without `crypto.subtle` (insecure context, old Chromium) or without a saved
+ * key, `encrypt` resolves to null and sets [Secrets.plainFallback]; any other
+ * failure resolves to null without the flag, like Android. The caller then
+ * stores plain text as before, so nothing is ever lost. Nothing here logs.
  */
 export interface Secrets {
   /** True once a value had to be stored as plain text because no key is available. */
@@ -25,7 +26,7 @@ const ALIAS = 'ipvio_secrets_v1';
 const PREFIX = 'v1:';
 
 export function createSecrets(subtle: SubtleCrypto | undefined, keyStore: LargeStore): Secrets {
-  let pending: Promise<CryptoKey | null> | null = null;
+  let keyLookup: Promise<CryptoKey | null> | null = null;
 
   const loadOrCreate = async (): Promise<CryptoKey | null> => {
     if (!subtle) return null;
@@ -46,23 +47,23 @@ export function createSecrets(subtle: SubtleCrypto | undefined, keyStore: LargeS
 
   // One shared lookup, so concurrent first calls never create two keys; a failure is retried next call.
   const key = async (): Promise<CryptoKey | null> => {
-    pending ??= loadOrCreate();
-    const k = await pending;
-    if (!k) pending = null;
-    return k;
+    keyLookup ??= loadOrCreate();
+    const found = await keyLookup;
+    if (!found) keyLookup = null;
+    return found;
   };
 
   const secrets = {
     plainFallback: false,
     async encrypt(plain: string): Promise<string | null> {
       const k = await key();
-      if (!k) {
+      if (!k || !subtle) {
         secrets.plainFallback = true;
         return null;
       }
       try {
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = await subtle!.encrypt(
+        const ct = await subtle.encrypt(
           { name: 'AES-GCM', iv },
           k,
           new TextEncoder().encode(plain),
@@ -77,10 +78,10 @@ export function createSecrets(subtle: SubtleCrypto | undefined, keyStore: LargeS
       try {
         const parts = token.slice(PREFIX.length).split(':');
         const k = await key();
-        if (!k) return null;
+        if (!k || !subtle) return null;
         const iv = fromBase64(parts[0]!);
         const ct = fromBase64(parts[1]!);
-        const plain = await subtle!.decrypt({ name: 'AES-GCM', iv, tagLength: 128 }, k, ct);
+        const plain = await subtle.decrypt({ name: 'AES-GCM', iv }, k, ct);
         return new TextDecoder().decode(plain);
       } catch {
         return null;

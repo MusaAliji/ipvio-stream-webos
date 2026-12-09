@@ -1,7 +1,8 @@
 /**
  * Async key/value store for large data: the playlist cache, the TV guide (EPG)
  * and metadata (ADR 0004). This data is too big for `localStorage` and is never
- * part of a backup. On the TV it lives in IndexedDB ([indexedDbLargeStore], in
+ * part of a backup. A second database holds the secrets key (`src/data/secrets.ts`),
+ * because a `CryptoKey` cannot be put in `localStorage`. On the TV it lives in IndexedDB ([indexedDbLargeStore], in
  * `indexed-db.ts`); tests and non-browser contexts use [memoryLargeStore].
  */
 export interface LargeStore {

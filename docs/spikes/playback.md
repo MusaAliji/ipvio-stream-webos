@@ -220,3 +220,9 @@ rows above are that check; if one fails, the PARITY entry changes.
 
 **Open: needs the TV results.** Fill the "Chosen" column; ADR 0008 moves to
 "accepted" with the matrix as its evidence.
+
+Until then T-013 uses a provisional table, approved by the maintainer on
+2026-12-09, in `src/player/select.ts`: native for every format, dash.js for
+DASH (`.mpd`), mpegts.js for raw MPEG-TS (`.ts`). Streams without an extension
+(some Xtream and M3U links are raw TS) go to native. hls.js is built but not
+selected. Change the table there when the matrix is filled.

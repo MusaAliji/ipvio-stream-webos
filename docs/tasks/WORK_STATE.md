@@ -1,6 +1,19 @@
 # Work state
 
-- **Current task:** T-012 Spike: playback capability matrix on the 55UR80 (#12, `ready-for-human`), branch `feat/T-012-playback-probe`, PR #100 into `dev`. The agent part: tools and document; the measurements are the maintainer's.
+- **Current task:** T-013 Player engine interface and implementations (#13), branch `feat/T-013-player-engine`, PR #101 into `dev`.
+- **Decisions (maintainer, 2026-12-09):** provisional engine table while the T-012 matrix is open (native first, dash.js for `.mpd`, mpegts.js for `.ts`, in `src/player/select.ts`); hls.js, mpegts.js, dashjs moved to dependencies; native (and dash.js) errors always retried as network errors, PARITY entry. Test seams agreed: pure logic plus `player.ts` with a fake engine.
+- **Done:** `src/logic/playback-logic.ts`, `player-logic.ts`, `buffer-logic.ts` (Android tests ported), `retry-logic.ts` (`PlayerScreen.kt` retry, watchdog, live-end rules); `src/player/` (`engine.ts`, `select.ts`, `video.ts`, `native.ts`, `hls.ts`, `mpegts.ts`, `dash.ts`, `engines.ts`, `player.ts` with `createPlayer`); `src/platform/network.ts`; probe uses `src/player/dash.ts`. Docs: task file, CHANGELOG, ARCHITECTURE, PARITY (two rows), spike doc (provisional table), notes in T-014, T-043, T-046, T-048, T-053.
+- **Review (two-axis, this session):** fixed decoder code 4006 → 4004 (checked in the Media3 jar), live-end counter reset per stream, resume position kept when a VOD fails before its first frame, named limits, "variant" wording. Not changed: details in the task file.
+- **Test results:** PC: typecheck, lint, Vitest (32 files, 333 tests), `npm run package` pass. Headless desktop Chrome 158 (Vite dev server): all four engines play their formats, one `<video>` at a time, 404 handling per engine, native retry timing 1.5/3/4.5 s. Built legacy bundle, 55UR80, emulator: **not run** (no screen uses the player until T-014).
+- **Open problems:**
+  - The T-012 matrix is still empty; the engine table is provisional and ADR 0008 stays proposed.
+  - Whether webOS fires `online` after a network drop, and whether the engines run on Chromium 53, is unverified.
+  - Links without an extension (raw TS on some Xtream/M3U servers) go to native; the matrix decides whether that plays.
+- **Next step:** maintainer reviews PR #101; device steps run with T-014's debug screen.
+
+## Previous task
+
+- **T-012 Spike: playback capability matrix on the 55UR80 (#12, `ready-for-human`), branch `feat/T-012-playback-probe`, merged into `dev` (PR #100).** The agent part: tools and document; the measurements are the maintainer's.
 - **Decision (maintainer, 2026-12-09):** hls.js 1.7.5, mpegts.js 1.8.2 and dashjs 5.3.0 added as pinned devDependencies for the spike (they ship in the `.ipk` as lazy chunks; licences in `THIRD_PARTY_NOTICES.md` and `licenses/`).
 - **Done:** dev probe `index.html#playback` (`src/ui/playback-page.tsx`): four engines, start/zap time from the key press, track lists and switching, SourceBuffers with an audio `timestampOffset` shift, frames (prefixed counters on Chromium 53), JS heap, second muted `<video>` on the same stream, Capabilities (`canPlayType` / `isTypeSupported`). Test streams and the parser for the maintainer's own streams (`dev_playback_streams` in localStorage, never committed) in `src/ui/playback-streams.ts` with a test. `docs/spikes/playback.md` (procedure, public streams, empty matrices, PC baseline and findings, open decisions). Task file, CHANGELOG, ARCHITECTURE.
 - **Review (two-axis, this session):** fixed: hls.js ran its transmuxer on the main thread (ESM build has no inline worker; now `workerPath` to the shipped `hls.worker.js`); zap time started after the previous engine was stopped; second player started a possibly unplayable next stream and could start twice; stale stats after a failed start or Stop; stream list re-read every render; names (`errorText`, `disposeVideo`, `TrackedBuffer`, `muted` flag). Doc: memory, offset-gap, first-run and coverage caveats, PARITY hardware audio check. Not changed: three similar `stop` closures (spike code); engines in `src/ui/` and as devDependencies until T-013.
@@ -11,7 +24,7 @@
   - No public stream for raw TS live, catch-up, DTS, AC-3/HEVC in TS or DASH, or a redirected HLS/TS playlist: provider streams needed.
 - **Next step:** maintainer runs the device test steps in the task file, fills `docs/spikes/playback.md` (matrix, chosen engines, audio delay, dual view, hardware audio), then ADR 0008 moves to accepted.
 
-## Previous task
+## Task before T-012
 
 - **T-011 Shared component library and icons (#11), branch `feat/T-011-components`, merged into `dev` (PR #99).**
 - **Decision (maintainer, 2026-12-09):** plan approved as proposed: icons, widgets, cards, overlays, loading overlay as a display component, own virtual grid (no dependency), gallery at `index.html#components`; `Field` to T-024, `LangPicker`/`LoadFun` to the playlist tasks, `MenuIcon` to T-027.

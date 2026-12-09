@@ -20,6 +20,13 @@ Fullscreen player screen on top of T-013: play/pause, seek, back, loading and er
 - Pause when the app is hidden: subscribe to `onVisibility` (`src/platform/lifecycle.ts`) and pause on `hidden` (Android pauses in `onStop`). The shell keeps the player open across a relaunch (`homeSignal`).
 - Back: register the player's Back with `useBack` (`src/ui/back.ts`); leaving calls `closePlayer` (`src/logic/nav-logic.ts`), which lands on Live TV for live and catch-up.
 
+## Notes from T-013
+
+- Play through `createPlayer(stage, callbacks)` (`src/player/player.ts`); controls and tracks go to `player.current()`, which changes on every reconnect. `release()` on leaving frees the decoder.
+- Messages as Android `PlayerScreen.kt`: `onRetry("error", n, max)` = "Verbindung unterbrochen – neuer Versuch (n/3)" or "(n)" for live; `"stuck"` = "Verbindung hängt – neuer Versuch (n/2)" or "(n)"; `"ended"` = "Stream beendet – verbinde neu …"; `"online"` = "Verbindung wieder da – lade neu …". `onFail` shows `playbackErrorText` (`src/logic/player-logic.ts`) plus "Zurück mit der Zurück-Taste." unless T-046 switches source.
+- Resume after standby (Android `ON_RESUME`): if the player failed while hidden, call `load` again (fresh retry count); for live, a reload starts at the live edge.
+- Run the T-013 device test steps (`docs/tasks/T-013-player-engine.md`) with the debug screen.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlayerScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlayerScreen.kt)

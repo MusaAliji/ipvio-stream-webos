@@ -13,6 +13,12 @@ Port track selection (remembered per title) and draw subtitles with our own rend
 - [ ] Track choice is remembered per title.
 - [ ] Subtitle style equals Android settings.
 
+## Notes from T-013
+
+- Tracks: `player.current().tracks()` / `setAudio` / `setText(-1 = off)`. `TrackLogic` (languages, subtitle automation, remembered choice) is ported in `src/logic/playback-logic.ts`.
+- Android switches the audio track instead of failing when the chosen track cannot be decoded (`audioFallback()` in `onPlayerError`); `player.ts` reports such an error through `onFail` today, so hook the fallback there.
+- `langLabel` (`PlayerLogic.kt`) is not ported: it needs `Intl.DisplayNames`, which Chromium 53 lacks.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlayerTracks.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlayerTracks.kt)

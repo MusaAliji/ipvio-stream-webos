@@ -86,7 +86,7 @@ Medium.
 - Not changed:
   - The key handling stays in the screen. It grows with T-041/T-042, which should move it into a logic function once the full key table is ported.
   - Aspect modes stay bare indexes, because the saved value is the index; their names are in `ASPECT_NAMES`.
-  - Live resume reloads instead of seeking to the live edge (see Lifecycle).
+  - Live resume reloads instead of seeking to the live edge (see Lifecycle); PARITY entry, maintainer decision 2026-12-09.
   - A resume after an error that is still waiting for its retry plays on instead of reloading; the pending retry reconnects.
   - `App` gets `aspect` as its own prop beside `confirmExit`.
 

@@ -1,8 +1,11 @@
 import { useEffect, useMemo } from 'preact/hooks';
 import appinfo from '../../public/appinfo.json';
+import { urlId } from '../data/item-id';
+import { watchStore } from '../data/watch';
+import { fmtTime } from '../logic/player-logic';
 import { TAB_LIVE, TAB_SEARCH, pushTop, type Nav, type Screen } from '../logic/nav-logic';
 import { restartApp } from '../platform/lifecycle';
-import { localStorageStore } from '../platform/storage';
+import { localStorageStore, type KeyValueStore } from '../platform/storage';
 import { FocusContext, setFocus, useFocusable } from '../ui/focus';
 import { PUBLIC_STREAMS, STREAM_STORE, parseStreams } from '../ui/playback-streams';
 
@@ -13,7 +16,8 @@ import { PUBLIC_STREAMS, STREAM_STORE, parseStreams } from '../ui/playback-strea
  * text, not UI strings (CLAUDE.md section 4). Each screen task replaces its
  * case in the shell. The second row plays the test streams of the playback
  * probe (T-012), plus the maintainer's own saved under `dev_playback_streams`,
- * in the player screen (T-014).
+ * in the player screen (T-014). The third row lists "Continue watching" and
+ * resumes at the remembered position (T-015), until Home has the real row (T-030).
  */
 
 type SetNav = (f: (n: Nav) => Nav) => void;
@@ -45,13 +49,28 @@ function DevButton({
   );
 }
 
-export function Placeholder({ screen, nav, setNav }: { screen: Screen; nav: Nav; setNav: SetNav }) {
+export function Placeholder({
+  screen,
+  nav,
+  setNav,
+  store,
+  profile,
+}: {
+  screen: Screen;
+  nav: Nav;
+  setNav: SetNav;
+  store: KeyValueStore;
+  profile: number;
+}) {
   const row = useFocusable<HTMLDivElement>({ focusKey: 'dev-row' });
   const streams = useFocusable<HTMLDivElement>({ focusKey: 'dev-streams' });
+  const resume = useFocusable<HTMLDivElement>({ focusKey: 'dev-resume' });
   const list = useMemo(
     () => [...PUBLIC_STREAMS, ...parseStreams(localStorageStore().getItem(STREAM_STORE))],
     [],
   );
+  // Re-read on each mount (after the player closes).
+  const watching = useMemo(() => watchStore(store, profile).entries(), [store, profile]);
   useEffect(() => setFocus('dev-0'), []);
   return (
     <main class="hello">
@@ -76,7 +95,42 @@ export function Placeholder({ screen, nav, setNav }: { screen: Screen; nav: Nav;
               key={i}
               label={`${s.live ? 'Live' : 'VOD'}: ${s.name}`}
               onOk={() =>
-                setNav((n) => ({ ...n, play: { title: s.name, url: s.url, live: s.live } }))
+                setNav((n) => ({
+                  ...n,
+                  play: {
+                    title: s.name,
+                    url: s.url,
+                    itemId: urlId(s.url),
+                    live: s.live,
+                    startMs: 0,
+                    season: 0,
+                    episode: 0,
+                  },
+                }))
+              }
+            />
+          ))}
+        </div>
+      </FocusContext.Provider>
+      <FocusContext.Provider value={resume.focusKey}>
+        <div ref={resume.ref} class="dev__row dev__row--streams">
+          {watching.map((e) => (
+            <DevButton
+              key={e.itemId}
+              label={`Resume: ${e.title} · ${fmtTime(e.pos)}`}
+              onOk={() =>
+                setNav((n) => ({
+                  ...n,
+                  play: {
+                    title: e.title,
+                    url: e.url,
+                    itemId: e.itemId,
+                    live: false,
+                    startMs: e.pos,
+                    season: e.season,
+                    episode: e.ep,
+                  },
+                }))
               }
             />
           ))}

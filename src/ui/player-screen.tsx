@@ -7,6 +7,8 @@ import { onVisibility } from '../platform/lifecycle';
 import { KEY } from '../platform/keys';
 import { RetryLogic } from '../logic/retry-logic';
 import { createPlayer, type Player, type PlayerState } from '../player/player';
+import { saveProgress } from '../data/watch';
+import type { KeyValueStore } from '../platform/storage';
 import { useBack } from './back';
 import { Spinner, argb } from './components';
 import { FocusContext, setFocus, useFocusable } from './focus';
@@ -34,6 +36,8 @@ const OK_AFTER_SEEK_MS = 1500;
 // The TV screen is 16:9 (Android `AspectLogic.sameShape(videoAr, 16f / 9f)`).
 const SCREEN_AR = 16 / 9;
 const PLAY_KEY = 'player-play';
+// Android saves the position on its 5-second tick.
+const SAVE_MS = 5000;
 
 interface Flash {
   icon?: PIcon;
@@ -67,7 +71,17 @@ function RoundButton({
   );
 }
 
-export function PlayerScreen({ req, defaultAspect }: { req: PlayReq; defaultAspect: number }) {
+export function PlayerScreen({
+  req,
+  defaultAspect,
+  store,
+  profile,
+}: {
+  req: PlayReq;
+  defaultAspect: number;
+  store: KeyValueStore;
+  profile: number;
+}) {
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<Player | null>(null);
   const [state, setState] = useState<PlayerState>('loading');
@@ -86,6 +100,21 @@ export function PlayerScreen({ req, defaultAspect }: { req: PlayReq; defaultAspe
   const lastStep = useRef(0);
   const root = useFocusable<HTMLDivElement>({ focusKey: 'player', onArrow: () => false });
   const engine = () => player.current?.current() ?? null;
+  // Android `saveProgress`: on the 5-second tick, when hidden and when the player closes.
+  const save = (p = player.current) => {
+    const e = p?.current();
+    if (!e) return;
+    const dur = e.duration();
+    // shortcut: no playlist store yet, so no item is "listed" (Android `seriesItem`); T-019 passes it.
+    saveProgress(
+      store,
+      profile,
+      req,
+      false,
+      e.position() * 1000,
+      isFinite(dur) && dur > 0 ? dur * 1000 : 0,
+    );
+  };
 
   // One player per stream; leaving the screen frees the decoder.
   useEffect(() => {
@@ -102,8 +131,11 @@ export function PlayerScreen({ req, defaultAspect }: { req: PlayReq; defaultAspe
         setMsg([playbackErrorText(e.code, e.status, req.live), 'Zurück mit der Zurück-Taste.']),
     });
     player.current = p;
-    void p.load(req.url, req.live);
+    void p.load(req.url, req.live, req.startMs / 1000);
+    const tick = setInterval(() => save(), SAVE_MS);
     return () => {
+      clearInterval(tick);
+      save(p);
       p.release();
       player.current = null;
     };
@@ -139,6 +171,7 @@ export function PlayerScreen({ req, defaultAspect }: { req: PlayReq; defaultAspe
         resumeAfter = wantPlay.current;
         resumeAt = engine()?.position() ?? 0;
         engine()?.pause();
+        save();
         return;
       }
       if (!resumeAfter) return;

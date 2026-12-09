@@ -12,6 +12,10 @@ Port menu order / hide settings and the home block editor.
 
 - [ ] Changes apply at once and persist.
 
+## Notes from T-015
+
+- Start-up resume of a movie or series (`General.resumeVod`): the `watchStore` entry of the last history item, started with `startMs: e.pos` (`src/data/watch.ts`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`MenuLogic.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/MenuLogic.kt)

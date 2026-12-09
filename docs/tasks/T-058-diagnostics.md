@@ -13,6 +13,10 @@ Port diagnostics and playlist diagnostics; capture crashes with `window.onerror`
 - [ ] Ported tests pass.
 - [ ] A forced error shows in the crash report.
 
+## Notes from T-015
+
+- The "Continue watching" log is `resumeLog(store, profile).lines()` (`src/data/watch.ts`, `ipvio_resumelog`); port `ResumeLog.display` (translate the message after the time stamp).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Diag.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Diag.kt)

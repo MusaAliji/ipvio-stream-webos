@@ -13,6 +13,10 @@ Port TheIntroDB lookup, skip intro / credits buttons and automatic next episode.
 - [ ] Ported tests pass.
 - [ ] Next episode countdown equals Android.
 
+## Notes from T-015
+
+- Pass the next episode to `watchStore.save` so a watched episode offers the next one (`saveProgress` in `src/data/watch.ts` has a `shortcut:` for it; Android computes it from `epList` on every save).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Credits.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Credits.kt)

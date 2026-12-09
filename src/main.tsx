@@ -34,7 +34,9 @@ const Page = pages[location.hash];
 // Startup order of Android MainActivity.onCreate, as far as ported: settings,
 // then the UI language (dictionary loaded before the first frame), then the shell.
 // shortcut: profile 0 only; the active profile and its picker come with T-055.
-const general = readGeneral(localStorageStore(), 0);
+const store = localStorageStore();
+const profile = 0;
+const general = readGeneral(store, profile);
 const lang = indexForSetting(general.lang, navigator.language.split('-')[0] ?? '');
 if (root && Page) render(<Page />, root);
 else if (root && location.hash === '#components') {
@@ -50,7 +52,15 @@ else if (root && location.hash === '#components') {
   initBack(exitApp);
   const start = () => {
     setRtl(isRtl(lang));
-    render(<App confirmExit={general.confirmExit} aspect={general.aspect} />, root);
+    render(
+      <App
+        confirmExit={general.confirmExit}
+        aspect={general.aspect}
+        store={store}
+        profile={profile}
+      />,
+      root,
+    );
   };
   // A dictionary that fails to load leaves the German keys; the app still starts.
   setLanguage(lang).then(start, start);

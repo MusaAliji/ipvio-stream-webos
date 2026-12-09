@@ -1,15 +1,17 @@
 /**
- * Applies the reading direction of the chosen language to the document, so
- * Arabic mirrors the layout: the browser flips text alignment and the start/end
- * of logical CSS (the sidebar side, paddings) follow `dir`. Ported from the
- * Arabic RTL handling of Android 1.4.8 (commit f4a0360).
+ * Applies the reading direction of the chosen language to the document. With
+ * `dir="rtl"` the browser flips text alignment and inline flow; Chromium 53 has
+ * no logical CSS properties (`docs/CHROMIUM-53.md`), so mirroring the sidebar
+ * side and paddings needs `[dir="rtl"]` rules in the screens that have them.
+ * Ported from the Arabic RTL handling of Android 1.4.8 (commit f4a0360).
  *
  * This is the one place in `src/i18n` that touches the DOM; the rules live in
  * the pure `i18n-core`. The target defaults to `<html>` and can be passed in
  * for tests.
  */
 
-import { CODES, direction } from './i18n-core';
+import { CODES } from './codes';
+import { direction } from './i18n-core';
 
 /** The minimum of an element we set direction on (so tests need no real DOM). */
 export interface DirectionTarget {

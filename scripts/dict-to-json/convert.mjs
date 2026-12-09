@@ -11,7 +11,8 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CODES, buildDictionaries, extractBlocks, placeholderDigits } from './dict-convert.ts';
+import { CODES } from '../../src/i18n/codes.ts';
+import { buildDictionaries, checkBlocks, extractBlocks } from './dict-convert.ts';
 
 const androidDir = process.argv[2];
 if (!androidDir) {
@@ -37,17 +38,10 @@ if (Object.keys(blocks).length === 0) {
 
 const dicts = buildDictionaries(blocks);
 
-// A translated text must carry the same placeholders as its German key.
-const problems = [];
-for (const code of CODES.slice(1)) {
-  for (const [de, value] of Object.entries(dicts[code])) {
-    const want = [...placeholderDigits(de)].sort().join(',');
-    const have = [...placeholderDigits(value)].sort().join(',');
-    if (want !== have) problems.push(`${code}: {${have}} ≠ {${want}}  ${de}`);
-  }
-}
+// The Android dictionary tests, run on the raw rows before anything is written.
+const problems = checkBlocks(blocks);
 if (problems.length > 0) {
-  console.error(`dict-to-json: placeholder mismatch\n${problems.join('\n')}`);
+  console.error(`dict-to-json: dictionary check failed\n${problems.join('\n')}`);
   process.exit(1);
 }
 

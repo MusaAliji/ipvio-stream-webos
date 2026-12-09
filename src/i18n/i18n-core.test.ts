@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CODES, NATIVE, direction, indexForSystem, isRtl, register, translate } from './i18n-core';
-import { placeholderDigits } from '../../scripts/dict-to-json/dict-convert';
+import { CODES, NATIVE } from './codes';
+import { direction, indexForSystem, isRtl, register, translate } from './i18n-core';
 import en from './en.json';
 import tr from './tr.json';
 import bs from './bs.json';
@@ -146,6 +146,13 @@ describe('missing key', () => {
   });
 });
 
+// Android compiles patterns with DOT_MATCHES_ALL; the port uses [\s\S] (no `s` flag on Chromium 53).
+describe('placeholder text', () => {
+  it('matches a value that spans lines', () => {
+    expect(translate('Suche „Bat\nman“', EN)).toBe('Search “Bat\nman”');
+  });
+});
+
 // Arabic mirrors the layout (acceptance criterion).
 describe('reading direction', () => {
   it('is right-to-left only for Arabic', () => {
@@ -155,21 +162,4 @@ describe('reading direction', () => {
     expect(direction(EN)).toBe('ltr');
     expect(direction(DE)).toBe('ltr');
   });
-});
-
-// Ported from the placeholder check in DictConsistencyTest / DictEn1Test:
-// every translated text carries the same placeholders as its German key.
-describe('placeholder integrity of the generated dictionaries', () => {
-  const dicts: Record<string, Record<string, string>> = { en, tr, bs, hr, sr, nl, ar, pl };
-  for (const [code, dict] of Object.entries(dicts)) {
-    it(`matches placeholders in ${code}`, () => {
-      const problems: string[] = [];
-      for (const [key, value] of Object.entries(dict)) {
-        const want = [...placeholderDigits(key)].sort().join(',');
-        const have = [...placeholderDigits(value)].sort().join(',');
-        if (want !== have) problems.push(`${key} | ${value}`);
-      }
-      expect(problems).toEqual([]);
-    });
-  }
 });

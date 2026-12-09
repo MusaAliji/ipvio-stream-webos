@@ -2,7 +2,7 @@
  * Translation core, ported from Android `I18nCore` (1.4.8, commit f4a0360).
  * Pure TypeScript: no DOM and no webOS APIs, so Vitest covers it.
  *
- * The German UI text is the key (ADR 0002 / ADR 0005). Unlike Android, the
+ * The German UI text is the key (ADR 0005). Unlike Android, the
  * per-language fallbacks (hr/sr → bs, every other empty → en) are already
  * baked into the generated `src/i18n/<code>.json` by `scripts/dict-to-json`,
  * so a registered dictionary is complete and the lookup here is the same for
@@ -13,18 +13,19 @@
  * longest first; composites joined by `·`; and `Name: Value`. A number is kept
  * as typed; any other placeholder value is itself translated. German (index 0)
  * and an empty string are returned unchanged. A text with no translation is
- * logged once and returned as the German original, as on Android.
+ * returned as the German original, as on Android, and (unlike Android) logged.
+ * Results are memoised per language, as Android's `memo`.
  */
 
-import { CODES, NATIVE, RTL_CODES, type LangCode } from './codes';
-
-export { CODES, NATIVE, RTL_CODES, type LangCode };
+import { CODES, RTL_CODES, type LangCode } from './codes';
 
 const PLACEHOLDER = /\{(#?)(\d)\}/g;
 // Leading/trailing spaces and arrow characters are not part of the translated core.
 const DECO = /^([‹›\s]*)([\s\S]*?)([\s‹›]*)$/;
 const DOT = /\s*·\s*/g;
 const MAX_DEPTH = 4;
+// Android clears its memo past this size.
+const MEMO_MAX = 6000;
 
 interface Pattern {
   readonly re: RegExp;
@@ -36,10 +37,11 @@ interface Pattern {
 interface Compiled {
   readonly exact: Map<string, string>;
   readonly patterns: readonly Pattern[];
+  /** Translated results (misses included), so a text is looked up once. */
+  readonly memo: Map<string, string>;
 }
 
 const dictionaries = new Map<LangCode, Compiled>();
-const warned = new Set<string>();
 
 /** Escapes a literal so it can sit inside a regular expression. */
 function escapeRegExp(literal: string): string {
@@ -56,12 +58,13 @@ function compilePattern(key: string, value: string): Pattern {
   const numeric: boolean[] = [];
   for (const m of key.matchAll(PLACEHOLDER)) {
     body += escapeRegExp(key.slice(last, m.index));
-    body += m[1] === '#' ? '([\\d.,:]+)' : '(.+?)';
+    // [\s\S] instead of the `s` flag, which Chromium 53 lacks (Android: DOT_MATCHES_ALL).
+    body += m[1] === '#' ? '([\\d.,:]+)' : '([\\s\\S]+?)';
     numeric.push(m[1] === '#');
     last = m.index + m[0].length;
   }
   body += escapeRegExp(key.slice(last));
-  return { re: new RegExp(`^(?:${body})$`, 's'), value, numeric };
+  return { re: new RegExp(`^(?:${body})$`), value, numeric };
 }
 
 /** Compiles a resolved dictionary into an exact map and a pattern list. */
@@ -75,7 +78,7 @@ function compile(dict: Record<string, string>): Compiled {
   }
   // Longest pattern first, so the most specific row wins (Android sorts the same way).
   patterns.sort((a, b) => b.re.source.length - a.re.source.length);
-  return { exact, patterns };
+  return { exact, patterns, memo: new Map() };
 }
 
 /** Registers (or replaces) the resolved dictionary for a language code. */
@@ -157,22 +160,25 @@ function lookup(text: string, dict: Compiled, depth: number): string | null {
 /**
  * Translates [text] into the language at [index] in {@link CODES}. German
  * (index 0), an empty string and an out-of-range index return [text]
- * unchanged. A text with no row is logged once per language and returned as the
- * German original.
+ * unchanged. A text with no row is returned as the German original and logged
+ * when first looked up (the memo then answers repeats).
  */
 export function translate(text: string, index: number): string {
   if (index <= 0 || index >= CODES.length || text === '') return text;
   const code = CODES[index]!;
   const dict = dictionaries.get(code);
   if (!dict) return text;
-  const hit = lookup(text, dict, 0);
-  if (hit !== null) return hit;
-  const seen = `${code}\u0000${text}`;
-  if (!warned.has(seen)) {
-    warned.add(seen);
+  const cached = dict.memo.get(text);
+  if (cached !== undefined) return cached;
+  let out = lookup(text, dict, 0);
+  if (out === null) {
+    // shortcut: logged again after a memo clear (past MEMO_MAX texts); keep a separate set if that gets noisy.
     console.warn(`i18n: no ${code} translation for "${text}"`);
+    out = text;
   }
-  return text;
+  if (dict.memo.size > MEMO_MAX) dict.memo.clear();
+  dict.memo.set(text, out);
+  return out;
 }
 
 /** Language index for a device language code (e.g. "tr"); unknown → English. */

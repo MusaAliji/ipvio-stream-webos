@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CODES } from './i18n-core';
+import { CODES } from './codes';
 import { applyDirection, type DirectionTarget } from './direction';
 
 const AR = CODES.indexOf('ar');

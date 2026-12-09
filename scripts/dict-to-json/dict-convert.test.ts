@@ -1,60 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { CODES, buildDictionaries, extractBlocks, parts, placeholderDigits } from './dict-convert';
+import { CODES } from '../../src/i18n/codes';
+import {
+  COLUMN_ORDER,
+  MAIN_ORDER,
+  buildDictionaries,
+  checkBlocks,
+  extractBlocks,
+  parts,
+  placeholderDigits,
+} from './dict-convert';
 
 // Synthetic blocks shaped like the Android Dict*.kt files. The real dictionaries
-// are converted by convert.mjs and checked through src/i18n/*.json in
-// i18n-core.test.ts; here only the conversion rules are exercised, so the test
-// needs no Android checkout.
+// are converted and checked by convert.mjs against an Android checkout; here
+// only the rules are exercised, so the test needs no Android checkout.
 function blocks(overrides: Record<string, string> = {}): Record<string, string> {
   const empty: Record<string, string> = {};
-  for (const name of [
-    'DictW',
-    'DictA',
-    'DictB',
-    'DictC',
-    'DictD',
-    'DictE',
-    'DictF',
-    'DictG',
-    'DictH',
-    'DictI',
-    'DictJ',
-    'DictK',
-    'DictL',
-    'DictM',
-    'DictN',
-    'DictO',
-    'DictP',
-    'DictEn1',
-    'DictEn2',
-    'DictEn3',
-    'DictPm',
-    'DictNl1',
-    'DictNl2',
-    'DictNl3',
-    'DictNl4',
-    'DictNl5',
-    'DictNl6',
-    'DictEnNl',
-    'DictNlW',
-    'DictAr1',
-    'DictAr2',
-    'DictAr3',
-    'DictAr4',
-    'DictAr5',
-    'DictAr6',
-    'DictEnAr',
-    'DictPlW',
-    'DictPl1',
-    'DictPl2',
-    'DictPl3',
-    'DictPl4',
-    'DictPl5',
-    'DictPl6',
-    'DictPl7',
-    'DictPl8',
-    'DictEnPl',
-  ]) {
+  for (const name of [...MAIN_ORDER, ...Object.values(COLUMN_ORDER).flat()]) {
     empty[name] = '';
   }
   return { ...empty, ...overrides };
@@ -140,5 +101,51 @@ describe('placeholderDigits', () => {
   it('lists the placeholder numbers of both {0} and {#0}', () => {
     expect(placeholderDigits('{0} von {#1}')).toEqual(['0', '1']);
     expect(placeholderDigits('no placeholders')).toEqual([]);
+  });
+});
+
+// Ported from the raw-row checks of Android I18nCoreTest, DictConsistencyTest
+// and DictEn1Test; convert.mjs runs checkBlocks on the real dictionaries.
+describe('checkBlocks', () => {
+  // A main row with its Polish row, so the Polish coverage check stays quiet.
+  const clean = { DictA: 'Fehler¦Error', DictPl1: 'Fehler¦Błąd' };
+
+  it('accepts clean blocks', () => {
+    expect(checkBlocks(blocks(clean))).toEqual([]);
+  });
+
+  it('flags a pictograph in DictA–DictI', () => {
+    expect(checkBlocks(blocks({ ...clean, DictB: 'Stern ★¦Star' }))).toEqual([
+      'DictB: pictograph U+2605',
+      'DictB: no Polish row: Stern ★',
+    ]);
+  });
+
+  it('flags a placeholder numbered twice in the German key', () => {
+    const problems = checkBlocks(
+      blocks({ DictA: '{0} und {0}¦{0} and {0}', DictPl1: '{0} und {0}¦{0} i {0}' }),
+    );
+    expect(problems).toContain('DictA: duplicate placeholder: {0} und {0}');
+  });
+
+  it('flags a translation that drops or adds a placeholder', () => {
+    const problems = checkBlocks(
+      blocks({ DictA: 'alle {#0} s¦every s', DictPl1: 'alle {#0} s¦co {#0} s' }),
+    );
+    expect(problems).toEqual(['DictA: placeholder missing: alle {#0} s | every s']);
+  });
+
+  it('flags a main key without a Polish row', () => {
+    expect(checkBlocks(blocks({ DictA: 'Fehler¦Error' }))).toEqual([
+      'DictA: no Polish row: Fehler',
+    ]);
+  });
+
+  it('flags a DictEn row without English and a repeated German key', () => {
+    const problems = checkBlocks(blocks({ ...clean, DictEn1: 'Haus¦\nTür¦Door\nTür¦Door' }));
+    expect(problems).toEqual([
+      'DictEn1: row without German¦English: Haus¦',
+      'DictEn1: duplicate key: Tür',
+    ]);
   });
 });

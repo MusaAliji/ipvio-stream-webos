@@ -3,12 +3,13 @@
  * use and registers it with the pure `i18n-core`, then translates and applies
  * the reading direction. German (index 0) needs no dictionary: it is the key.
  *
- * The screens call `tr(germanText)`; the active language index comes from the
- * settings once they are ported (Android `Lang.index`). Until then the index is
- * passed in explicitly.
+ * The screens call `translate(germanText, index)`; the active language index
+ * comes from the settings once they are ported (Android `Lang.index`), and a
+ * `tr(germanText)` shorthand like Android `Lang.tr` comes with them.
  */
 
-import { CODES, type LangCode, isRegistered, register } from './i18n-core';
+import { CODES, type LangCode } from './codes';
+import { isRegistered, register } from './i18n-core';
 import { applyDirection } from './direction';
 
 export { CODES, NATIVE, type LangCode } from './codes';

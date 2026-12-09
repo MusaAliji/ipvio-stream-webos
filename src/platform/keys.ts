@@ -19,10 +19,11 @@ export const KEY = {
   Stop: 413,
   Rewind: 412,
   FastForward: 417,
-  // shortcut: channel and menu codes are not in LG's guide (PageUp/PageDown
-  // and the PC ContextMenu key); confirm on the 55UR80 with the key test screen.
+  // Not in LG's guide; the 55UR80 Magic Remote sends PageUp/PageDown codes.
   ChannelUp: 33,
   ChannelDown: 34,
+  // shortcut: LG remotes have no Menu key (long OK opens the menu, as on Android
+  // remotes without one); 93 is the PC ContextMenu key. Replace if a remote sends one.
   Menu: 93,
 } as const;
 

@@ -10,9 +10,9 @@ Integrate Norigin spatial navigation and port the key handling: arrows, OK, long
 
 ## Acceptance criteria
 
-- [ ] A key test screen shows every key from the LG Magic Remote and the standard remote.
-- [ ] Long OK fires after ~0.35 s; a short OK still activates.
-- [ ] Back never exits the app without the exit flow of T-010.
+- [x] A key test screen shows every key from the LG Magic Remote and the standard remote. (`index.html#keys`; Magic Remote keys verified on the 55UR80, standard-remote media keys not tested: no such remote at hand.)
+- [x] Long OK fires after ~0.35 s; a short OK still activates.
+- [x] Back never exits the app without the exit flow of T-010.
 - [ ] Pointer (Magic Remote cursor) hover moves focus.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
@@ -46,7 +46,14 @@ Low.
 
 - PC (2026-12-09): `npm run lint`, `npm run typecheck`, `npm test` (17 files, 225 tests; new `src/platform/keys.test.ts`, `src/logic/long-ok.test.ts`), `npm run build` pass.
 - Headless desktop Chrome on the built legacy bundle from `file://` (`index.html#keys`, DevTools protocol): initial focus, right arrow, short OK, long OK (500 ms hold), Menu (93), Back (461) and Red (403) shown with the page still open, pointer hover moves focus, a pointer press runs OK, a 500 ms pointer press runs long OK, a key OK 400 ms after a pointer OK still runs. All 11 pass. Menu on an ancestor is not covered by the smoke test.
-- 55UR80 and emulator: **not run**.
+- 55UR80 (webOS 23, Chrome 120 web engine), 2026-12-09, Magic Remote, run by the maintainer, read back through `ares-inspect`:
+  - Received and named: arrows, OK, Back, red/green/yellow/blue, digits 0-9, channel up (33) and down (34).
+  - Back: the app stays open.
+  - Short OK logs "OK on tile N". Long OK: holding OK sends one keydown, repeats every ~50 ms with `repeat=true`, one keyup; exactly one "Long OK on tile 3" was logged.
+  - Not received: Play, Pause, Stop, Rewind, Fast-forward (the Magic Remote has no media keys; not tested, no standard remote at hand) and Menu (LG remotes have none).
+  - Also received: keyCode 1536 when the pointer cursor appears (webOS cursor-show code, not a remote key).
+  - Pointer hover and pointer long press: not confirmed by the event recording.
+- Emulator (webOS 4, 6): **not run**.
 
 ### Device test steps (55UR80)
 

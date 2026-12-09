@@ -35,7 +35,7 @@ none
 
 ## Device test on the 55UR80
 
-<!-- Concrete steps on the LG 55UR80003LJ (webOS 23, `lgtv`), each with the expected result. A device test counts as passed only when it ran on the TV (CLAUDE.md section 3). -->
+<!-- Concrete steps on the LG 55UR80003LJ (webOS 25, `lgtv`), each with the expected result. A device test counts as passed only when it ran on the TV (CLAUDE.md section 3). -->
 
 1. `npm run deploy`
 2.

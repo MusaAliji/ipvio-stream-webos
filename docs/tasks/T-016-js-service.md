@@ -32,7 +32,7 @@ Add the webOS JS service `com.ipvio.stream.webos.service` (Node, packaged in the
 
 - Fixed: stale "version recorded by T-016" pointers (ARCHITECTURE section 3, ADR 0003); `shortcut:` comment for the missing `lunaCall` timeout; Node 0.12 built-ins in the notes; the command check accepts either quote; `logLine` name; unused fake `cancel`.
 - Not changed: `version` in `service/package.json` is a third copy of the app version (guarded by `service.test.ts`); the service id literal repeats (frozen id); the dev page's idle probe runs twice if Green is pressed twice and its timers outlive the page (dev only); `globalThis` relies on the core-js polyfill on Chromium 53, as `secrets.ts` does; commands are not `public` (only the app calls them).
-- For the maintainer: CLAUDE.md section 1 and `.github/pull_request_template.md` still say the 55UR80 runs webOS 23.
+- CLAUDE.md section 1 and `.github/pull_request_template.md` now say the 55UR80 runs webOS 25 (maintainer, 2026-12-10).
 
 ## Notes for later tasks
 

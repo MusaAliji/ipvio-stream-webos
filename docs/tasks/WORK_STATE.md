@@ -6,7 +6,7 @@
 - **Review (two-axis, this session):** fixed: stale Node pointers (ARCHITECTURE, ADR 0003), `shortcut:` for the missing `lunaCall` timeout, Node 0.12 built-ins in the notes, test regex, names. Not changed: details in the task file. Criterion 2 reading (service lives per call, 5 s idle) needs the maintainer's confirmation.
 - **Test results:** PC: typecheck, lint, Vitest (38 files, 383 tests), `npm run package` pass. 55UR80 (agent via `ares-inspect`): Node v16.20.2; service exits 5 s after its last call (4 s same pid, 5 s new); cold start 0.9–1.0 s (1.6 s after install), warm 7–8 ms; answers from the hidden app. Emulator: **not run**.
 - **Open problems:**
-  - The 55UR80 now runs webOS 25 (`sdkVersion` 10.3.2), not webOS 23 as CLAUDE.md section 1 says; webOS 23's Node v12 and Chromium 94 are not covered by a device. Maintainer to decide whether to update CLAUDE.md.
+  - The 55UR80 now runs webOS 25 (`sdkVersion` 10.3.2); CLAUDE.md and the PR template updated (maintainer, 2026-12-10). webOS 23's Node v12 and Chromium 94 are not covered by a device.
   - Node v0.12.2 on webOS 4 is from LG's docs, not measured (no emulator).
 - **Next step:** maintainer reviews the PR.
 

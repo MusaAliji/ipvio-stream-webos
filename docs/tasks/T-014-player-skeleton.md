@@ -105,7 +105,8 @@ Medium.
   - The same scripted pass as on the PC, without the 404 stream (your `dev_playback_streams` was left untouched): 23/23 pass. HLS VOD and HLS live play; seek, pause/bar/Back, the aspect popup, Zoom 133 % (2553 × 1436) and the crop hint work. The simulated hide pauses, and the simulated show plays on.
   - A real app switch (`ares-launch com.webos.app.home`, then relaunching the app) found a bug: on webOS 23, `document.hidden` stays `false` while `visibilityState` is `"hidden"` (and `webkitHidden` is `true`). The player's pause never ran; webOS paused and resumed the video by itself. `onVisibility` (`src/platform/lifecycle.ts`) now reads `visibilityState`. After the fix, our handler calls `pause()` when the app goes away and `play()` on return; the player stays open (`webOSRelaunch`).
   - Opening a stream and leaving with Back, 10 times: it played every time, and no `<video>` was left after each Back.
-- Not run on the device: the picture itself (aspect modes, bar look; needs eyes on the screen), the real Home key on the remote (the app switch above stands in), network unplug (step 7), FF/Rewind on a standard remote, your own live `.ts`, and the T-013 device steps.
+- Maintainer on the 55UR80 (2026-12-09): the aspect modes look right (step 3), and the real Home key on the remote pauses and resumes (step 4).
+- Not run on the device: network unplug (step 7), FF/Rewind on a standard remote, the maintainer's own live `.ts`, and the T-013 device steps.
 - Emulator: **not run**.
 
 ## Device test steps (55UR80)

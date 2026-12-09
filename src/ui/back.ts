@@ -42,13 +42,16 @@ export function initBack(fallback: () => void): void {
   window.addEventListener('keydown', (e) => {
     if (e.keyCode !== KEY.Back) return;
     e.preventDefault();
+    // One Back per press, like Android: a held key must not skip the exit confirmation.
+    if (e.repeat) return;
     if (!stack.handle()) fallback();
   });
 }
 
 /** Android `BackHandler(enabled) { run() }`. */
 export function useBack(run: () => void, enabled = true): void {
-  // Preact renders parents before children, so the render order is the composition order.
+  // Ordered by first render (parents before children, then later mounts), like Compose adding a
+  // callback when it enters composition: a screen mounted later wins over an older overlay.
   const [order] = useState(() => ++composed);
   const latest = useRef(run);
   latest.current = run;

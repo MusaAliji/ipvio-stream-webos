@@ -75,9 +75,14 @@ export function closePlayer(n: Nav): Nav {
  * Back that leaves [screen] (its outermost BackHandler: focus in the sidebar on
  * Home and Search, in the pills on Categories, in the filters on Browse; the
  * inner levels belong to the screens). Returns the new state, `'exit'` to quit
- * (the home screen applies [exitNow]), or `null` when Back is swallowed.
+ * at once, `'confirmExit'` to quit as "Confirm exit" says ([exitNow]), or
+ * `null` when Back is swallowed.
  */
-export function back(n: Nav, screen: Screen, canCancelAdd: boolean): Nav | 'exit' | null {
+export function back(
+  n: Nav,
+  screen: Screen,
+  canCancelAdd: boolean,
+): Nav | 'exit' | 'confirmExit' | null {
   switch (screen) {
     case 'player':
       return closePlayer(n);
@@ -95,7 +100,7 @@ export function back(n: Nav, screen: Screen, canCancelAdd: boolean): Nav | 'exit
       return null;
     case 'search':
     case 'home':
-      return n.tab !== TAB_HOME ? { ...n, tab: TAB_HOME } : 'exit';
+      return n.tab !== TAB_HOME ? { ...n, tab: TAB_HOME } : 'confirmExit';
   }
 }
 

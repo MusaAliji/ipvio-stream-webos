@@ -60,7 +60,7 @@ function walk(n: Nav, canCancelAdd = true): string[] {
     const s = screenOf(n, false, true);
     seen.push(s);
     const next = back(n, s, canCancelAdd);
-    if (next === 'exit' || next === null) return seen;
+    if (next === null || typeof next === 'string') return seen;
     n = next;
   }
   throw new Error('Back never reached the exit');
@@ -79,7 +79,7 @@ describe('back (screen level, as the Android BackHandlers)', () => {
     const live = { ...startNav(TAB_HOME), play: { live: true } };
     expect(walk(live)).toEqual(['player', 'home', 'home']);
     const n = back(live, 'player', true);
-    expect(n !== 'exit' && n?.tab).toBe(TAB_LIVE);
+    expect(typeof n === 'object' && n?.tab).toBe(TAB_LIVE);
   });
 
   it('a movie player returns to the detail page under it on the same tab', () => {
@@ -103,6 +103,10 @@ describe('back (screen level, as the Android BackHandlers)', () => {
   it('the add screen closes only when it can be cancelled, else Back quits', () => {
     expect(walk(startNav(TAB_HOME, true))).toEqual(['add', 'home']);
     expect(back(startNav(TAB_HOME, true), 'add', false)).toBe('exit');
+  });
+
+  it('Back on the home tab asks for the exit confirmation', () => {
+    expect(back(startNav(TAB_HOME), 'home', true)).toBe('confirmExit');
   });
 
   it('Boomer mode swallows Back (never falls out of the app)', () => {

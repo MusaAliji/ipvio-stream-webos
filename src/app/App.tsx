@@ -29,9 +29,10 @@ export function App({ lang, confirmExit }: AppProps) {
   const [nav, setNav] = useState(() => startNav(TAB_HOME));
   const [toast, setToast] = useState<string | null>(null);
   const lastBack = useRef(0);
-  const boomer = false; // Boomer mode, T-059
-  const hasList = false; // a loaded playlist, T-019
-  const canCancelAdd = false; // a playlist or channels exist, T-024
+  // shortcut: no Boomer mode, no loaded list, add screen not cancellable, until T-059, T-019 and T-024.
+  const boomer = false;
+  const hasList = false;
+  const canCancelAdd = false;
   const screen = screenOf(nav, boomer, hasList);
 
   useEffect(() => onRelaunch(() => setNav(homeSignal)), []);
@@ -45,8 +46,8 @@ export function App({ lang, confirmExit }: AppProps) {
   useBack(() => {
     const next = back(nav, screen, canCancelAdd);
     if (next === null) return;
-    if (next !== 'exit') return setNav(next);
-    if (screen === 'add') return exitApp();
+    if (typeof next === 'object') return setNav(next);
+    if (next === 'exit') return exitApp();
     const now = Date.now();
     if (exitNow(confirmExit, now, lastBack.current)) return exitApp();
     lastBack.current = now;
@@ -64,6 +65,7 @@ export function App({ lang, confirmExit }: AppProps) {
       {/* Overlays slot, in Android's order: remote overlay (phone remote, T-063), What's new when no
           player and not adding (T-060), View settings live panel (T-051), MetaBadge when no player and
           not adding (T-029), reminder card (T-040). */}
+      {/* shortcut: in-app toast for the exit hint only, until the toast component (T-011). */}
       {toast && <div class="toast">{toast}</div>}
     </div>
   );

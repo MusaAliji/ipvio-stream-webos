@@ -13,6 +13,7 @@ Fullscreen player screen on top of T-013: play/pause, seek, back, loading and er
 - [ ] A test URL list plays live and VOD from a debug screen.
 - [ ] Aspect modes equal Android.
 - [ ] Back returns to the previous screen and releases the decoder.
+- [ ] Hiding the app (Home key, app switch) pauses playback (`onVisibility`, from T-010).
 
 ## Notes from T-010
 

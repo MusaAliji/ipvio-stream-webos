@@ -4,9 +4,8 @@
 - **Done:** `src/logic/nav-logic.ts` (screen priority of `MainActivity.kt`, detail trail, `back` per screen, `homeSignal`, `closePlayer`, `exitNow`), `src/logic/startup-logic.ts` (ported with `StartupLogicTest`), `src/ui/back.ts` (`useBack` = Compose `BackHandler`, key repeats ignored), `src/platform/lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, `window.close()`, `location.reload()`), `src/data/general.ts` (`lang`, `confirm_exit`), `indexForSetting` (`Lang.index`), `setRtl`, `src/app/App.tsx` shell with the exit toast, `src/app/placeholder.tsx` dev stand-in screens. Docs: task file, CHANGELOG, ARCHITECTURE, note in T-014.
 - **Review (two-axis, this session):** fixed: Back key auto-repeat skipped the exit confirmation; quit-at-once vs confirm-exit decided in logic; `shortcut:` comments. Not changed: Back order (matches Compose), overlays only a documented slot, dev placeholder state changes by hand.
 - **Test results:** PC: typecheck, lint, Vitest (22 files, 258 tests), `npm run package` pass. Headless Chrome on the built bundle from `file://`: 13/13 (routing, Back walk, live player to Live TV, relaunch, exit toast and quit, held Back). 55UR80 and emulator: **not run**.
+- **Decisions (maintainer, 2026-12-09):** relaunch = Android `homeSignal` (criterion reworded); pause on hide moves to T-014 (criterion added there); overlays stay a comment slot until their tasks.
 - **Open problems:**
-  - Acceptance "relaunch resumes the last screen": implemented as Android `homeSignal` (Home unless player or add screen); needs the maintainer's confirmation.
-  - Pause when hidden needs the player (T-014); only `onVisibility` and a placeholder log exist.
   - Settings read for profile 0 only (T-055); start tab Home (T-052); `adding`/list/Boomer flags are stand-ins (T-019, T-024, T-059).
   - Whether `navigator.language` on webOS follows the TV menu language is unverified.
 - **Next step:** maintainer reviews; push the branch and open the PR into `dev`; run the device test steps in the task file on the 55UR80.

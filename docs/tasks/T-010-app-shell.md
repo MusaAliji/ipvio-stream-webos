@@ -11,7 +11,7 @@ Port the screen priority from `MainActivity.kt` (Player > Person > Detail > Brow
 ## Acceptance criteria
 
 - [ ] Back walks the same screen stack as Android.
-- [ ] Hiding the app pauses playback; relaunch resumes the last screen.
+- [ ] Hiding the app is reported to the player (`onVisibility`; the pause itself is T-014). A relaunch behaves like Android `homeSignal`: back to the Home tab, an open player or add screen stays.
 - [ ] Startup order equals `StartupLogic`.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
@@ -42,6 +42,12 @@ Low.
 - `src/main.tsx`: startup order as far as ported: settings, then the UI language (dictionary loaded and `dir` set before the first frame, Norigin `updateRtl` for Arabic), then the shell.
 - `src/app/App.tsx`: the shell. Exit confirmation: "Press Back again to exit" toast (2 s, Android `LENGTH_SHORT`), second Back within 2.5 s quits; without "Confirm exit" the first Back quits. Overlays slot with the Android conditions in a comment; each overlay joins with its task (phone remote T-063, What's new T-060, View settings live panel T-051, MetaBadge T-029, reminder card T-040); the profile picker gates the shell from T-055.
 - `src/app/placeholder.tsx`: dev stand-in for every screen (English developer text) with buttons that open the other screens, so routing and Back can be checked on the TV. Each screen task replaces its case.
+
+### Decisions (maintainer, 2026-12-09)
+
+- Relaunch follows Android `homeSignal`; the acceptance criterion was reworded to match.
+- The real pause on hide is part of T-014 (criterion added there).
+- The overlays slot stays a comment in `App.tsx`; each overlay task adds its component and its show condition.
 
 ### Notes for the maintainer
 

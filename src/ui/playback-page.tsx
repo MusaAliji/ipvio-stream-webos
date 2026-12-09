@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { KEY } from '../platform/keys';
 import { localStorageStore } from '../platform/storage';
+import { loadDash } from '../player/dash';
 import { setFocus, useFocusable } from './focus';
 import { PUBLIC_STREAMS, STREAM_STORE, parseStreams, type TestStream } from './playback-streams';
 import './playback-page.css';
-// The package's `exports` hide this path, so it is imported by file.
-import dashUrl from '../../node_modules/dashjs/dist/legacy/umd/dash.all.min.js?url';
 // hls.js's ESM build has no inline worker: without workerPath it transmuxes on the main thread.
 import hlsWorkerUrl from 'hls.js/dist/hls.worker.js?url';
 
@@ -21,22 +20,6 @@ import hlsWorkerUrl from 'hls.js/dist/hls.worker.js?url';
 
 const ENGINES = ['native', 'hls.js', 'mpegts.js', 'dash.js'] as const;
 type Engine = (typeof ENGINES)[number];
-
-type DashJs = typeof import('dashjs');
-// shortcut: dash.js's ES5 build as a plain script tag. Bundling its modern
-// build breaks it (Babel's object-rest helper ends up reading a shadowed
-// variable after minification); T-013 decides how the real engine is built.
-function loadDash(): Promise<DashJs> {
-  const w = window as { dashjs?: DashJs };
-  if (w.dashjs) return Promise.resolve(w.dashjs);
-  return new Promise((ok, fail) => {
-    const s = document.createElement('script');
-    s.src = dashUrl;
-    s.onload = () => (w.dashjs ? ok(w.dashjs) : fail(new Error('dash.js: no global after load')));
-    s.onerror = () => fail(new Error('dash.js: script failed to load'));
-    document.head.appendChild(s);
-  });
-}
 
 const TYPES = [
   'video/mp4; codecs="avc1.640028"',

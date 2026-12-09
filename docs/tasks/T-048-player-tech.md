@@ -12,6 +12,10 @@ Port the tech info overlay (resolution, bitrate, codecs, buffer, engine) with wh
 
 - [ ] Overlay shows the engine name and available stats.
 
+## Notes from T-013
+
+- `player.current().stats()` gives size, buffer ahead and frame counters (prefixed counters on Chromium 53); `kind` is the engine name. `codecName` and `channelLabel` are in `src/logic/player-logic.ts`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlayerTech.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlayerTech.kt)

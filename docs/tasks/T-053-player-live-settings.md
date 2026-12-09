@@ -12,6 +12,10 @@ Port the four settings tiles.
 
 - [ ] All options exist and act like Android (except documented gaps).
 
+## Notes from T-013
+
+- `BufferLogic.byteLimit` is ported (`src/logic/buffer-logic.ts`); `level`, `bump` and `scale` of `Round17Logic.kt` and their `Round17Test` cases come with the buffer setting.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`LiveSettingsUi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/LiveSettingsUi.kt)

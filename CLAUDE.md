@@ -9,7 +9,7 @@ Working rules for AI-assisted changes to this repository. Read this file first i
 - **Goal:** the same screens, layout, navigation, remote keys, strings and features as Android. Anything the platform cannot do is listed in `docs/PARITY.md` with a reason. Never drop a feature silently.
 - **Stack:** TypeScript, Preact, Norigin spatial navigation, Vite with the legacy plugin, Vitest, `ares-cli` packaging. A webOS JS service (Node on the TV) ships in the same `.ipk`.
 - **IDs:** app `com.ipvio.stream.webos`, service `com.ipvio.stream.webos.service`. Never change them after the first release (user data is bound to the app id).
-- **Minimum webOS:** 4.0 (Chromium 53). Main test device: LG 55UR80003LJ, webOS 23, registered in `ares-setup-device` as `lgtv`. Emulators for webOS 4 and 6 for smoke tests.
+- **Minimum webOS:** 4.0 (Chromium 53). Main test device: LG 55UR80003LJ, webOS 25 (sold with webOS 23, upgraded by LG), registered in `ares-setup-device` as `lgtv`. Emulators for webOS 4 and 6 for smoke tests.
 
 ## 2. Principles
 

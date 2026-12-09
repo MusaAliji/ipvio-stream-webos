@@ -4,5 +4,5 @@ Browsers forbid the headers IPTV backends need (Stalker's MAG `User-Agent`, `Ref
 
 ## Consequences
 
-- The service must run on the old Node of webOS 4 (version recorded in T-016).
+- The service must run on the old Node of webOS 4 (v0.12.2 by LG's docs; table in `docs/ARCHITECTURE.md` section 6, T-016).
 - LG Content Store rules for JS services and LAN servers are checked before a store release (T-085).

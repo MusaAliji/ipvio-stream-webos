@@ -20,3 +20,12 @@ Both bundled fonts are the same files IPVIO Stream for Android ships, under the
 
 The remaining font choices ("System", "Kompakt", "Serif", "Leicht",
 "Monospace") use the TV's own system fonts and bundle nothing.
+
+## JavaScript libraries
+
+Bundled into the app's JavaScript, under the **MIT License**.
+
+| Library | Version | Copyright | Licence |
+|---|---|---|---|
+| `@noriginmedia/norigin-spatial-navigation-core` | 4.2.1 | 2022 NoriginMedia (https://github.com/NoriginMedia/Norigin-Spatial-Navigation) | [`licenses/MIT_norigin-spatial-navigation.txt`](licenses/MIT_norigin-spatial-navigation.txt) |
+| `lodash-es` (dependency of the above) | 4.18.1 | OpenJS Foundation and other contributors (https://lodash.com) | [`licenses/MIT_lodash-es.txt`](licenses/MIT_lodash-es.txt) |

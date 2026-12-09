@@ -1,6 +1,6 @@
 # T-006 Spatial navigation and remote keys
 
-**Status:** ready-for-agent  
+**Status:** in review  
 **Issue:** #6  
 **Milestone:** M0 Scaffold
 
@@ -33,6 +33,24 @@ Low.
 
 - #1 (T-001) Project scaffold: Vite, TypeScript, Preact, packaging
 
+## Decisions
+
+- Maintainer approved (2026-12-09) adding `@noriginmedia/norigin-spatial-navigation-core` 4.2.1 (MIT, depends on `lodash-es`) with an own Preact hook, instead of the React package with a `preact/compat` alias. No build config change.
+- A short OK runs on release, like a Compose click; a long OK (350 ms from press to release, `Keys.kt` `LONG_OK_MS`) runs its own action on release. Without a long-OK action a long press is an OK.
+- `FocusCompat.kt` `enterTo`/`exitTo` map to Norigin `preferredChildFocusKey` and `isFocusBoundary`.
+- Back (461): `appinfo.json` already sets `disableBackHistoryAPI`, so the key reaches the app and nothing exits; the exit flow is T-010.
+
 ## Test results
 
-_Filled in by the PR: checks run, device test on the 55UR80._
+- PC (2026-12-09): `npm run lint`, `npm run typecheck`, `npm test` (17 files, 225 tests; new `keys.test.ts`, `long-ok.test.ts`), `npm run build` pass.
+- Headless desktop Chrome on the built legacy bundle from `file://` (`index.html#keys`, DevTools protocol): initial focus, right arrow, short OK, long OK (500 ms hold), Menu (93), Back (461) and Red (403) shown with the page still open, pointer hover moves focus, pointer click runs OK. All pass.
+- 55UR80 and emulator: **not run**.
+
+### Device test steps (55UR80)
+
+1. `npm run deploy`, then `ares-inspect -d lgtv com.ipvio.stream.webos --open` and run `location.hash = '#keys'; location.reload()` in the console to reach the key test screen.
+2. Press every key on the Magic Remote and the standard remote: arrows, OK, Back, 0-9, red/green/yellow/blue, play/pause/stop/rewind/fast-forward, channel up/down. Each must light up; note any key that shows as `#<code>` (unknown code) and the codes for channel up/down and any menu/info key.
+3. Back: the app must stay open (no exit popup).
+4. Tiles: arrows move focus with the accent border; a short OK logs "OK on tile N", holding OK about half a second logs "Long OK on tile N" only once on release.
+5. Shake the Magic Remote, move the pointer over a tile: focus follows. Click with OK while the pointer is shown: the log gets exactly one "OK on tile N" (if two appear or none, the pointer de-duplication in `focus.ts` needs changing).
+6. Arrow press after pointer use: focus continues from the hovered tile.

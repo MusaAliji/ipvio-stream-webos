@@ -20,6 +20,7 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@noriginmedia/norigin-spatial-navigation-core": "4.2.1",
     "preact": "10.29.8"
   },
   "devDependencies": {

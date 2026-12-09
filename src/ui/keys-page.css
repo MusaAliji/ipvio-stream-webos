@@ -1,0 +1,84 @@
+/* Dev-only key test screen (T-006). Uses the CSS variables from theme.ts.
+   Chromium 53 safe: flexbox with margins (no gap), no grid, rgba() only. */
+
+.keys {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--page-y) var(--page-x);
+  background: var(--c-bg);
+  color: var(--c-text-hi);
+  font-family: var(--font-family);
+}
+
+.keys__h1 {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--c-accent2);
+}
+
+.keys__sub,
+.keys__last {
+  margin: 8px 0 16px;
+  color: var(--c-text-mid);
+  font-size: var(--text-lead);
+}
+
+.keys__h2 {
+  margin: 24px 0 12px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--c-text-mid);
+}
+
+.keys__row,
+.keys__tiles {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.keys__cap {
+  margin: 0 10px 10px 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-s);
+  background: var(--c-card);
+  color: var(--c-text-low);
+  font-size: var(--text-body);
+}
+
+.keys__cap--seen {
+  color: var(--c-text-hi);
+}
+
+.keys__cap--down {
+  background: var(--c-accent1);
+  color: var(--c-on-accent);
+}
+
+.keys__tile {
+  box-sizing: border-box;
+  width: 160px;
+  height: 100px;
+  margin: 0 24px 24px 0;
+  border: var(--focus-border) solid transparent;
+  border-radius: var(--radius-m);
+  background: var(--c-card);
+  font-size: 32px;
+  line-height: 94px;
+  text-align: center;
+  transition: transform 150ms;
+}
+
+/* Android focus: border of DS.FocusBorder in Accent2 (Components.kt). */
+.keys__tile--focused {
+  border-color: var(--c-accent2);
+  background: var(--c-card-focus);
+}
+
+.keys__log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-text-mid);
+  font-size: var(--text-body);
+}

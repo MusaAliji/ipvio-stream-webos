@@ -41,8 +41,7 @@ body {
 }
 
 /* Placeholder screens (src/app/placeholder.tsx), until the real screens exist. */
-.dev__state,
-.dev__log {
+.dev__state {
   margin: 16px 0 0;
   font-size: 24px;
   color: var(--c-text-mid, #aaaaaa);
@@ -63,6 +62,15 @@ body {
   border-radius: var(--radius-s, 8px);
   background: rgba(255, 255, 255, 0.08);
   font-size: 24px;
+}
+
+.dev__row--streams {
+  margin-top: 8px;
+}
+
+.dev__row--streams .dev__btn {
+  padding: 6px 14px;
+  font-size: 18px;
 }
 
 .dev__btn--focused {

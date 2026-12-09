@@ -14,11 +14,13 @@ import {
 
 const detail = { kind: 'detail', id: 'm1' } as const;
 const person = { kind: 'person', id: 'p1' } as const;
+const movie = { title: 'Movie', url: 'http://example.com/m.mp4', live: false };
+const channel = { title: 'Channel', url: 'http://example.com/c.ts', live: true };
 
 /** Every screen open at once, as MainActivity can have it. */
 const full: Nav = {
   ...startNav(TAB_SEARCH),
-  play: { live: false },
+  play: movie,
   top: person,
   trail: [detail],
   browse: {},
@@ -76,14 +78,14 @@ describe('back (screen level, as the Android BackHandlers)', () => {
   });
 
   it('a live player returns to Live TV, then Home, then quits', () => {
-    const live = { ...startNav(TAB_HOME), play: { live: true } };
+    const live = { ...startNav(TAB_HOME), play: channel };
     expect(walk(live)).toEqual(['player', 'home', 'home']);
     const n = back(live, 'player', true);
     expect(typeof n === 'object' && n?.tab).toBe(TAB_LIVE);
   });
 
   it('a movie player returns to the detail page under it on the same tab', () => {
-    const n = { ...pushTop(startNav(1), detail), play: { live: false } };
+    const n = { ...pushTop(startNav(1), detail), play: movie };
     expect(walk(n)).toEqual(['player', 'detail', 'home', 'home']);
   });
 

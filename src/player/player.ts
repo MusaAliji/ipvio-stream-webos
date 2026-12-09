@@ -11,7 +11,7 @@
  * Not here: messages (T-014, T-041), audio-track fallback on a decoder error
  * (T-043), switching to another variant, dead links and stutter (T-046).
  */
-import { RetryLogic, type WatchState, type Watchdog } from '../logic/retry-logic';
+import { RetryLogic, type RetryReason, type WatchState, type Watchdog } from '../logic/retry-logic';
 import { onOnline } from '../platform/network';
 import type {
   EngineError,
@@ -26,8 +26,7 @@ import { engineFor } from './select';
 
 export type PlayerState = 'loading' | 'buffering' | 'ready' | 'ended' | 'failed';
 
-/** Why the player reconnects: fatal error, stuck buffering, live stream ended, network back. */
-export type RetryReason = 'error' | 'stuck' | 'ended' | 'online';
+export type { RetryReason };
 
 export interface PlayerCallbacks {
   onState?(s: PlayerState): void;

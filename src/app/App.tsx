@@ -4,11 +4,14 @@ import { TAB_HOME, back, exitNow, homeSignal, screenOf, startNav } from '../logi
 import { exitApp, onRelaunch } from '../platform/lifecycle';
 import { useBack } from '../ui/back';
 import { ToastHost, showToast } from '../ui/overlays';
+import { PlayerScreen } from '../ui/player-screen';
 import { Placeholder } from './placeholder';
 
 export interface AppProps {
   /** "Confirm exit" (`ipvio_general` `confirm_exit`). */
   confirmExit: boolean;
+  /** Player aspect mode at the start ("Default aspect ratio", `ipvio_general` `aspect`). */
+  aspect: number;
 }
 
 /**
@@ -19,7 +22,7 @@ export interface AppProps {
  * T-055: the profile picker ("Who's watching?") goes in front of this when
  * `Profiles.needsPicker` (Android `App(pick)`).
  */
-export function App({ confirmExit }: AppProps) {
+export function App({ confirmExit, aspect }: AppProps) {
   // shortcut: start tab Home and nothing to add until the settings (T-052, `resolveStartTab`)
   // and the playlist store (T-019: `adding` when no playlist is saved) exist.
   const [nav, setNav] = useState(() => startNav(TAB_HOME));
@@ -46,12 +49,16 @@ export function App({ confirmExit }: AppProps) {
 
   return (
     <div class="shell">
-      <Placeholder
-        key={`${screen}-${nav.trail.length}`}
-        screen={screen}
-        nav={nav}
-        setNav={setNav}
-      />
+      {nav.play ? (
+        <PlayerScreen key={nav.play.url} req={nav.play} defaultAspect={aspect} />
+      ) : (
+        <Placeholder
+          key={`${screen}-${nav.trail.length}`}
+          screen={screen}
+          nav={nav}
+          setNav={setNav}
+        />
+      )}
       {/* Overlays slot, in Android's order: remote overlay (phone remote, T-063), What's new when no
           player and not adding (T-060), View settings live panel (T-051), MetaBadge when no player and
           not adding (T-029), reminder card (T-040). */}

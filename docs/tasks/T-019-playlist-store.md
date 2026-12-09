@@ -20,6 +20,10 @@ Saved playlists use the secrets module from T-009 like Android `PlaylistStore.kt
 
 - The loading screen is ported as a display component: `LoadingOverlay` in `src/ui/loading-overlay.tsx` (`PlaylistLoadingOverlay` and `SlowHint`). Feed it `phase`, `bytesRead`, `totalBytes`, `done`, `onCancel`, and decide `quote`, `slowHint` and `askRequested` here: port `LoadFun.kt` (quotes from 5 min, sayings from 10 min, hint from 15 min) and the language picker of very large playlists (`LangPicker`, `LangIntro`, `LangSelect`, `LangTile` in `LoadingOverlay.kt`) with this task or T-024.
 
+## Notes from T-015
+
+- The player calls `saveProgress(…, listed, …)` (`src/data/watch.ts`) with `listed = false` (`shortcut:` in `src/ui/player-screen.tsx`). Pass whether the playing item is in the loaded playlist (Android `seriesItem != null`, `LazySeries.full`), so episodes get their progress and listed movies do not, as on Android.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistStore.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistStore.kt)

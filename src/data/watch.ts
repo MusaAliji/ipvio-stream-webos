@@ -23,6 +23,7 @@ export interface WatchEntry {
   itemId: string;
   title: string;
   url: string;
+  /** Position, length (0 = unknown) and time saved, in ms. */
   pos: number;
   dur: number;
   ts: number;
@@ -250,6 +251,8 @@ export function saveProgress(
   store: KeyValueStore,
   profile: number,
   req: ProgressReq,
+  /** The item is in the loaded playlist (Android `seriesItem != null`, set for movies too). */
+  listed: boolean,
   posMs: number,
   durMs: number,
   now = Date.now(),
@@ -259,8 +262,12 @@ export function saveProgress(
   // otherwise "Continue watching" would stay on the old episode.
   const d = Math.max(durMs, 0);
   if (posMs <= 0) return;
-  // Episode under its season and number, a movie under (0, 0): Android's two branches in one.
-  epProgress(store, profile).put(req.itemId, req.season, req.episode, posMs, d, now);
+  const hasEp = req.season > 0 || req.episode > 0;
+  // Progress of this episode (bar/check mark in the episode list)
+  if (listed && hasEp)
+    epProgress(store, profile).put(req.itemId, req.season, req.episode, posMs, d, now);
+  // Movie: progress under (0, 0). As on Android only when the item is not in the playlist.
+  if (!listed && !hasEp) epProgress(store, profile).put(req.itemId, 0, 0, posMs, d, now);
   // shortcut: no "next episode" entry until the player knows the episode list (T-044).
   watchStore(store, profile).save(
     {

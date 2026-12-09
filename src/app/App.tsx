@@ -67,6 +67,8 @@ export function App({ confirmExit, aspect, store, profile }: AppProps) {
           screen={screen}
           nav={nav}
           setNav={setNav}
+          store={store}
+          profile={profile}
         />
       )}
       {/* Overlays slot, in Android's order: remote overlay (phone remote, T-063), What's new when no

@@ -5,7 +5,7 @@ import { watchStore } from '../data/watch';
 import { fmtTime } from '../logic/player-logic';
 import { TAB_LIVE, TAB_SEARCH, pushTop, type Nav, type Screen } from '../logic/nav-logic';
 import { restartApp } from '../platform/lifecycle';
-import { localStorageStore } from '../platform/storage';
+import { localStorageStore, type KeyValueStore } from '../platform/storage';
 import { FocusContext, setFocus, useFocusable } from '../ui/focus';
 import { PUBLIC_STREAMS, STREAM_STORE, parseStreams } from '../ui/playback-streams';
 
@@ -49,7 +49,19 @@ function DevButton({
   );
 }
 
-export function Placeholder({ screen, nav, setNav }: { screen: Screen; nav: Nav; setNav: SetNav }) {
+export function Placeholder({
+  screen,
+  nav,
+  setNav,
+  store,
+  profile,
+}: {
+  screen: Screen;
+  nav: Nav;
+  setNav: SetNav;
+  store: KeyValueStore;
+  profile: number;
+}) {
   const row = useFocusable<HTMLDivElement>({ focusKey: 'dev-row' });
   const streams = useFocusable<HTMLDivElement>({ focusKey: 'dev-streams' });
   const resume = useFocusable<HTMLDivElement>({ focusKey: 'dev-resume' });
@@ -57,8 +69,8 @@ export function Placeholder({ screen, nav, setNav }: { screen: Screen; nav: Nav;
     () => [...PUBLIC_STREAMS, ...parseStreams(localStorageStore().getItem(STREAM_STORE))],
     [],
   );
-  // shortcut: profile 0, like main.tsx, until T-055. Re-read on each mount (after the player closes).
-  const watching = useMemo(() => watchStore(localStorageStore(), 0).entries(), []);
+  // Re-read on each mount (after the player closes).
+  const watching = useMemo(() => watchStore(store, profile).entries(), [store, profile]);
   useEffect(() => setFocus('dev-0'), []);
   return (
     <main class="hello">

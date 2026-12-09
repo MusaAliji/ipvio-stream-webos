@@ -219,38 +219,41 @@ describe('saveProgress (PlayerScreen.saveProgress)', () => {
     episode: 0,
   };
 
-  it('a movie: progress under (0, 0) and the resume point', () => {
+  it('a movie outside the playlist: progress under (0, 0) and the resume point', () => {
     const store = memoryStore();
-    saveProgress(store, 0, req, 600_000, 8_160_000, NOW);
+    saveProgress(store, 0, req, false, 600_000, 8_160_000, NOW);
     expect(raw(store, 'ipvio_eprog', '123456')).toBe(`${NOW}|0:0:600:8160`);
     expect(watchStore(store, 0).entries()).toEqual([entry()]);
   });
 
-  it('an episode: progress under its season and number', () => {
+  it('a movie in the playlist: only the resume point, as on Android', () => {
     const store = memoryStore();
-    saveProgress(
-      store,
-      0,
-      { ...req, title: 'Show S2E5', itemId: 's_show', season: 2, episode: 5 },
-      600_000,
-      1_440_000,
-      NOW,
-    );
+    saveProgress(store, 0, req, true, 600_000, 8_160_000, NOW);
+    expect(raw(store, 'ipvio_eprog', '123456')).toBeNull();
+    expect(watchStore(store, 0).entries()).toEqual([entry()]);
+  });
+
+  it('an episode of a listed series: progress under its season and number', () => {
+    const store = memoryStore();
+    const ep = { ...req, title: 'Show S2E5', itemId: 's_show', season: 2, episode: 5 };
+    saveProgress(store, 1, ep, false, 600_000, 1_440_000, NOW);
+    expect(raw(store, 'ipvio_eprog', 's_show', 1)).toBeNull();
+    saveProgress(store, 0, ep, true, 600_000, 1_440_000, NOW);
     expect(raw(store, 'ipvio_eprog', 's_show')).toBe(`${NOW}|2:5:600:1440`);
     expect(watchStore(store, 0).entries()[0]).toMatchObject({ itemId: 's_show', season: 2, ep: 5 });
   });
 
   it('an unknown length still remembers the position', () => {
     const store = memoryStore();
-    saveProgress(store, 0, req, 600_000, 0, NOW);
+    saveProgress(store, 0, req, false, 600_000, 0, NOW);
     expect(watchStore(store, 0).entries()).toEqual([entry({ dur: 0 })]);
     expect(raw(store, 'ipvio_eprog', '123456')).toBeNull();
   });
 
   it('live and position 0 save nothing', () => {
     const store = memoryStore();
-    saveProgress(store, 0, { ...req, live: true }, 600_000, 0, NOW);
-    saveProgress(store, 0, req, 0, 8_160_000, NOW);
+    saveProgress(store, 0, { ...req, live: true }, false, 600_000, 0, NOW);
+    saveProgress(store, 0, req, false, 0, 8_160_000, NOW);
     expect(watchStore(store, 0).entries()).toEqual([]);
     expect(openPrefs(store, 'ipvio_eprog', 0).all()).toEqual({});
   });

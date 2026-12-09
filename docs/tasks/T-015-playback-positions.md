@@ -23,14 +23,15 @@ Port position saving and resume (`ipvio_watch`, `ipvio_eprog`, `ipvio_resumelog`
 
 - `src/logic/resume-logic.ts`: `ResumeLogic` (`finished`: 92 % or the last 90 s after half; `MIN_POS` 30 s; `shouldSave`; `EpPos` `done`/`fraction`; `key` = Android's Long `(season shl 32) or ep`; `encode`/`decode` `s:e:pos:dur;…` with Kotlin `toIntOrNull` rules; `seasonEp`). Tests from `EpisodeLogicTest`.
 - `src/logic/recent-sort-logic.ts`: `RecentSortLogic.newestFirst` with its Android test, stable on Chromium 53 (index tie-break).
-- `src/data/watch.ts`: `watchStore` (`ipvio_watch` `e`, JSON array `i,t,u,p,d,ts,s,e,n`, at most 30, newest first; `save`, `remove`, `removeAll`), `epProgress` (`ipvio_eprog`, `<time>|s:e:pos:dur;…` per series, once seen stays seen, `mark`, at most 400 series), `resumeLog` (`ipvio_resumelog` `l`, 25 lines, `dd.MM. HH:mm:ss  <German message>`), `saveProgress` (Android `PlayerScreen.saveProgress`). No copy in memory: each call reads the file, so nothing needs a reload after a restore or sync.
+- `src/data/watch.ts`: `watchStore` (`ipvio_watch` `e`, JSON array `i,t,u,p,d,ts,s,e,n`, at most 30, newest first; `save`, `remove`, `removeAll`), `epProgress` (`ipvio_eprog`, `<time>|s:e:pos:dur;…` per series, once seen stays seen, `mark`, at most 400 series), `resumeLog` (`ipvio_resumelog` `l`, 25 lines, `dd.MM. HH:mm:ss  <German message>`), `saveProgress` (Android `PlayerScreen.saveProgress`: episode progress only when the item is in the playlist, a movie's `(0, 0)` progress only when it is not; Android `seriesItem`, set for movies too). No copy in memory: each call reads the file, so nothing needs a reload after a restore or sync.
 - `PlayReq` gains `itemId`, `startMs`, `season`, `episode` (Android names). The player starts at `startMs` and saves every 5 s, when the app is hidden and when it closes. `App` gets the store and profile from `main.tsx`.
 - Dev placeholder: the stream buttons carry the item id (`urlId`), a third row lists "Continue watching" and resumes at the remembered position.
 
 ## Notes for later tasks
 
+- T-019: the player passes `listed = false` to `saveProgress` (`shortcut:`) until the playlist store can say whether the item is in the loaded playlist.
 - T-030 (Home), T-032 (Detail), T-052 (start-up resume), T-063 (phone): read `watchStore(store, profile).entries()` when the screen opens and play with `startMs: e.pos`. Movie cards start at 0, as on Android (`onVod`).
-- T-032: port `WatchStore.target` (current URL from the loaded playlist, episode by season and number, logs "Fortsetzen …").
+- T-032: port `WatchStore.target` (current URL from the loaded playlist, episode by season and number, logs "Resume #…: entry … → plays …").
 - T-044: pass the next episode to `watchStore.save` (`saveProgress` has a `shortcut:` for it).
 - T-034: skip private ids in `save` and `put` (`shortcut:` comments), port `ResumeLog.removeFor`.
 - T-058: `ResumeLog.display` (translate the message part of each line).
@@ -59,10 +60,16 @@ Low. `localStorage` writes every 5 s while a movie plays (two small entries); a 
 - #14 (T-014) Player screen skeleton with basic controls
 - #8 (T-008) Storage layer: SharedPreferences mirror, IndexedDB, Java hashCode
 
+## Review (two-axis, this session)
+
+- Fixed: `saveProgress` wrote episode and movie progress in every case; now Android's two branches with the `listed` flag. German log keys in this file replaced by the English labels. ARCHITECTURE `src/ui/` row and runtime step. The dev placeholder takes the store and profile from `App` instead of its own profile-0 shortcut. `WatchEntry` documents ms.
+- Not changed: a `PlayReq`-from-entry helper (no real caller yet, T-030/T-032 decide); the index tie-break written twice (two lines each); a branded type for episode keys; ported but uncalled `remove`, `removeAll`, `mark`, `clear`, `fraction`, `seasonEp` (approved scope); `entries()` stops at a float or numeric-string field where Android's `getLong` would coerce (Android never writes those).
+- Open question for the maintainer: on Android a movie in the playlist never gets `(0, 0)` progress from playback, so "Play again" on its Detail page appears only after marking it watched by hand. Ported as is; likely an Android bug.
+
 ## Test results
 
-- PC: typecheck, lint, Vitest (36 files, 375 tests), `npm run package` pass.
-- Headless desktop Chrome 158 on the built bundle from `file://` (1920 × 1080, keys through the DevTools protocol): 14/14. A seeded `ipvio_watch` entry shows in the dev row and starts at 2:00; the 5 s tick updates `p` and `d` (ms) and writes `ipvio_eprog` `0:0:<s>:<s>`; hiding pauses and saves the exact position; Back frees the `<video>` and saves; small moves of a known entry are not logged; a new title under 30 s is not remembered, from 30 s it is first in the list and logged as "gemerkt".
+- PC: typecheck, lint, Vitest (36 files, 376 tests), `npm run package` pass.
+- Headless desktop Chrome 158 on the built bundle from `file://` (1920 × 1080, keys through the DevTools protocol): 14/14. A seeded `ipvio_watch` entry shows in the dev row and starts at 2:00; the 5 s tick updates `p` and `d` (ms) and writes `ipvio_eprog` `0:0:<s>:<s>`; hiding pauses and saves the exact position; Back frees the `<video>` and saves; small moves of a known entry are not logged; a new title under 30 s is not remembered, from 30 s it is first in the list and logged as "saved: …".
 - 55UR80: **not run**. Emulator: **not run**.
 
 ## Device test steps (55UR80)

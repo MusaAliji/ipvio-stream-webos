@@ -105,10 +105,12 @@ export function PlayerScreen({
     const e = p?.current();
     if (!e) return;
     const dur = e.duration();
+    // shortcut: no playlist store yet, so no item is "listed" (Android `seriesItem`); T-019 passes it.
     saveProgress(
       store,
       profile,
       req,
+      false,
       e.position() * 1000,
       isFinite(dur) && dur > 0 ? dur * 1000 : 0,
     );

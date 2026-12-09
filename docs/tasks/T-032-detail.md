@@ -15,7 +15,7 @@ Port the detail screen: info, actions (play, resume, favourite, my list, trailer
 
 ## Notes from T-015
 
-- Port `WatchStore.target` (`Store.kt`): the current URL from the loaded playlist, the episode by season and number (`ResumeLogic.seasonEp` for old entries), and its "Fortsetzen …" line in `resumeLog`.
+- Port `WatchStore.target` (`Store.kt`): the current URL from the loaded playlist, the episode by season and number (`ResumeLogic.seasonEp` for old entries), and its "Resume #…: entry … → plays …" line in `resumeLog`.
 - The Resume button, "Play again", progress bars and watched marks read `watchStore` and `epProgress` (`src/data/watch.ts`); marking by hand is `epProgress.mark` plus dropping the resume point (`watchStore.remove`).
 
 ## Android reference (1.4.8, pinned to `f4a0360`)

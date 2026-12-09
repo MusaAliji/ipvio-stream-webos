@@ -80,10 +80,10 @@ The rules are checked in review for now; there is no lint rule that enforces the
 | `src/data/` | Data and player | Preferences mirror, IndexedDB, Java `String.hashCode()`, secrets, playlist store, source types, TV guide, metadata | started (T-008): preferences mirror, Java `String.hashCode()`, item ids, profile scoping; secrets, playlist store, source types, TV guide, metadata planned (T-009, T-019 onwards) |
 | `src/player/` | Data and player | `PlayerEngine` interface, native and JavaScript engines | planned (T-013, after the spike T-012) |
 | `src/platform/` | Platform adapters | Luna bus, keys, toast, lifecycle, JS service client | started (T-008): storage adapters (`localStorage`, IndexedDB); Luna bus, keys, toast, lifecycle, JS service client planned (T-006, T-010, T-016) |
-| `src/i18n/` | – | Dictionaries generated from the Android `Dict*.kt` files; never edited by hand ([ADR 0005](adr/0005-dictionaries-generated-from-android.md)) | planned (T-007) |
+| `src/i18n/` | – | Dictionaries generated from the Android `Dict*.kt` files; never edited by hand ([ADR 0005](adr/0005-dictionaries-generated-from-android.md)); `i18n-core.ts` translates (pure), `direction.ts` sets `dir`/`lang`, `index.ts` loads a language on demand | built (T-007) |
 | `service/` | JS service | `services.json`, `package.json`, service methods | planned (T-016) |
 | `public/` | – | Copied unchanged into `dist/`: `appinfo.json`, `icon.png` (80x80), `largeIcon.png` (130x130), `splash.png` (1920x1080) | built (T-001) |
-| `scripts/` | Build | Node and PowerShell scripts for the build, packaging and assets, run on the PC only; never bundled into the app | built (T-001); `dict-to-json` in T-007 |
+| `scripts/` | Build | Node and PowerShell scripts for the build, packaging and assets, run on the PC only; never bundled into the app | built (T-001, T-007) |
 | `docs/` | – | Plan, parity list, ADRs, task files, agent docs, this file | |
 
 `scripts/` today:
@@ -94,6 +94,7 @@ The rules are checked in review for now; there is no lint rule that enforces the
 - `ipk.mjs`: shared facts for the next two scripts (repository root, built `appinfo.json`, `.ipk` path).
 - `package.mjs`: `ares-package dist --outdir out`.
 - `deploy.mjs`: `ares-install` and `ares-launch` on the TV in `WEBOS_DEVICE` (default `lgtv`, the 55UR80).
+- `dict-to-json/`: `convert.mjs <android-stream-dir>` turns the Android `Dict*.kt` files into `src/i18n/<code>.json` after running the Android dictionary checks; the rules are in `dict-convert.ts`, with `dict-convert.test.ts`. Re-run after a parity sync (T-083).
 - `make-icons.ps1`: generates the icons and splash in `public/` from the Android launcher icon.
 
 ## 5. Build and packaging

@@ -8,6 +8,8 @@
 
 Port the device flow (`device/code`, `token`, refresh) with scope `drive.file`, through the service if CORS blocks; client id and secret from CI secrets, Drive hidden without them.
 
+The refresh token (`rt`) is stored only encrypted through `secrets` from T-009, like Android `DriveSync.kt`: without a key, sign-in fails ("keystore") instead of storing the token in plain text.
+
 ## Acceptance criteria
 
 - [ ] Sign-in works on the 55UR80 with the Android Google Cloud project.

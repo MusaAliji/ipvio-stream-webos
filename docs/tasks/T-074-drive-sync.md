@@ -8,6 +8,8 @@
 
 Port Drive backup and live sync with the same file names and AES-GCM / PBKDF2 format so an Android TV and an LG TV sync with each other.
 
+The sync passphrase (`pp`) is stored only encrypted through `secrets` from T-009, like Android `DriveSync.kt`: without a key it is not saved.
+
 ## Acceptance criteria
 
 - [ ] Favourites and history sync between an Android TV and the 55UR80.

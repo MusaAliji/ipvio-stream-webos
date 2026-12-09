@@ -38,6 +38,15 @@ Medium: `crypto.subtle` availability on `file://` must be verified on device.
 - "Record in Diagnostics": `secrets.plainFallback` is the record, like Android `Secrets.plainFallback`. Android shows it as a hint on the Playlists settings page (`SettingsHub.kt` `PlaylistPage`); that hint is ported with T-054.
 - Nothing is logged.
 
+## Decisions
+
+Maintainer, 2026-12-09 (PR #97):
+
+- The approach is approved (secrets handling, CLAUDE.md section 6): an AES-256-GCM key created on the TV, non-extractable, kept in IndexedDB; `v1:<iv>:<ct>` tokens as on Android; a plain-text fallback without a key; nothing logged.
+- The storage names are final: IndexedDB database `ipvio_secrets`, key `ipvio_secrets_v1`. Never rename them after the first release that saves playlists (T-019), or saved tokens become unreadable.
+- "Record in Diagnostics" means what Android does: the `plainFallback` flag, shown as a hint on the Playlists settings page (T-054). Nothing goes to the Diagnostics screen.
+- The other Android users of `Secrets` are noted in their tasks: T-073 (Drive refresh token) and T-074 (sync passphrase). The VPN config (`AppVpn.kt`) needs none, because VPN is removed (`docs/PARITY.md`).
+
 ## Test results
 
 - PC (2026-12-09): `npm run lint`, `npm run typecheck`, `npm test` (18 files, 232 tests; new `src/data/secrets.test.ts`: round trip and token format, fresh IV, key kept across a restart, one key for overlapping first calls, fallback without `crypto.subtle`, fallback and retry when the key cannot be saved, tampered/foreign/malformed tokens) and `npm run package` pass.

@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-009 Secrets at rest (#9), branch `feat/T-009-secrets`, not pushed yet.
+- **Current task:** T-009 Secrets at rest (#9), branch `feat/T-009-secrets`, PR #97 into `dev`.
 - **Done:** `src/data/secrets.ts` ports `Secrets.kt`: `createSecrets(subtle, keyStore)` with async `encrypt`/`decrypt` (`v1:<iv>:<ct>`, AES-256-GCM, same token format as Android) and `plainFallback`; the app instance `secrets` keeps the non-extractable key `ipvio_secrets_v1` in its own IndexedDB database `ipvio_secrets`. A key that cannot be saved counts as no key and is retried next call. Tests in `src/data/secrets.test.ts` (7). Dev check page `index.html#secrets` (`src/ui/secrets-page.tsx`). Cross-references: T-019 (wire `lists_enc`/`pending_enc`/`lists_enc_unreadable`), T-054 (plain-text hint on the Playlists page).
 - **Review (two-axis, this session):** fixed: dev page went through `localStorage` directly (now `localStorageStore`) and used an `ipvio_*` name (now `dev_secrets_probe`); module doc on when `plainFallback` is set (an encrypt error with a key returns null without the flag, like Android); `!` assertions, `tagLength` only in decrypt, names; `LargeStore` doc mentions the key database; T-019 cross-reference.
 - **Test results:** PC: lint, typecheck, Vitest (18 files, 232 tests), `npm run package` pass. Headless desktop Chrome on the built bundle from `file://`: `crypto.subtle` present, round trip PASS, key survives a browser restart PASS, with `crypto.subtle` hidden the fallback shows and `plainFallback` is true. 55UR80 and webOS 4 emulator: **not run**.
@@ -8,7 +8,7 @@
   - Unverified on device: `crypto.subtle` on `file://` in webOS, and storing a `CryptoKey` in IndexedDB on Chromium 53 (webOS 4). If the key cannot be stored, the app stays on plain text (`plainFallback`), nothing is lost.
   - "Record in Diagnostics" is read as the `plainFallback` flag (Android `Secrets.plainFallback`), shown as a hint by T-054 like Android; the maintainer should confirm.
   - The other Android callers (DriveSync refresh token and passphrase, AppVpn config) are not cross-referenced in their tasks yet.
-- **Next step:** maintainer runs the device test steps in `docs/tasks/T-009-secrets.md`; push and open the PR into `dev`.
+- **Next step:** maintainer runs the device test steps in `docs/tasks/T-009-secrets.md` and reviews PR #97.
 
 ## Previous task
 

@@ -1,6 +1,19 @@
 # Work state
 
-- **Current task:** T-011 Shared component library and icons (#11), branch `feat/T-011-components` (from `dev` after PR #98), PR #99 into `dev`.
+- **Current task:** T-012 Spike: playback capability matrix on the 55UR80 (#12, `ready-for-human`), branch `feat/T-012-playback-probe`, PR #100 into `dev`. The agent part: tools and document; the measurements are the maintainer's.
+- **Decision (maintainer, 2026-12-09):** hls.js 1.7.5, mpegts.js 1.8.2 and dashjs 5.3.0 added as pinned devDependencies for the spike (they ship in the `.ipk` as lazy chunks; licences in `THIRD_PARTY_NOTICES.md` and `licenses/`).
+- **Done:** dev probe `index.html#playback` (`src/ui/playback-page.tsx`): four engines, start/zap time from the key press, track lists and switching, SourceBuffers with an audio `timestampOffset` shift, frames (prefixed counters on Chromium 53), JS heap, second muted `<video>` on the same stream, Capabilities (`canPlayType` / `isTypeSupported`). Test streams and the parser for the maintainer's own streams (`dev_playback_streams` in localStorage, never committed) in `src/ui/playback-streams.ts` with a test. `docs/spikes/playback.md` (procedure, public streams, empty matrices, PC baseline and findings, open decisions). Task file, CHANGELOG, ARCHITECTURE.
+- **Review (two-axis, this session):** fixed: hls.js ran its transmuxer on the main thread (ESM build has no inline worker; now `workerPath` to the shipped `hls.worker.js`); zap time started after the previous engine was stopped; second player started a possibly unplayable next stream and could start twice; stale stats after a failed start or Stop; stream list re-read every render; names (`errorText`, `disposeVideo`, `TrackedBuffer`, `muted` flag). Doc: memory, offset-gap, first-run and coverage caveats, PARITY hardware audio check. Not changed: three similar `stop` closures (spike code); engines in `src/ui/` and as devDependencies until T-013.
+- **Test results:** PC: typecheck, lint, Vitest (23 files, 262 tests; 26 files, 282 tests after merging `dev` with T-011), `npm run package` pass; `.ipk` 1.52 → 2.09 MB. Headless Chrome 158 on the built bundle from `file://`: 9/9 engine cases play. 55UR80 (2026-12-09, maintainer): the probe loads and plays; matrix results not recorded yet. webOS 4 emulator: **not run**.
+- **Open problems:**
+  - dash.js 5.3.0's modern ESM build breaks when bundled (Babel object-rest helper + minifier: `t.indexOf is not a function`); the probe ships the prebuilt ES5 build unchanged as a script. T-013 must keep that or fix the build.
+  - Whether the engines and the hls.js worker run on Chromium 53 (webOS 4) is unverified; the emulator needs VirtualBox.
+  - No public stream for raw TS live, catch-up, DTS, AC-3/HEVC in TS or DASH, or a redirected HLS/TS playlist: provider streams needed.
+- **Next step:** maintainer runs the device test steps in the task file, fills `docs/spikes/playback.md` (matrix, chosen engines, audio delay, dual view, hardware audio), then ADR 0008 moves to accepted.
+
+## Previous task
+
+- **T-011 Shared component library and icons (#11), branch `feat/T-011-components`, merged into `dev` (PR #99).**
 - **Decision (maintainer, 2026-12-09):** plan approved as proposed: icons, widgets, cards, overlays, loading overlay as a display component, own virtual grid (no dependency), gallery at `index.html#components`; `Field` to T-024, `LangPicker`/`LoadFun` to the playlist tasks, `MenuIcon` to T-027.
 - **Done:** `src/ui/icons.tsx` (75 icons as SVG), `components.tsx`, `cards.tsx`, `overlays.tsx` (popup, card menu, dialog, toast in a body layer), `loading-overlay.tsx`, `design-preview.tsx`, `virtual-grid.tsx` + `src/logic/virtual-window.ts`, `src/logic/card-logic.ts`, `gallery-page.tsx`/`.css`, `components.css`; `focus.ts` (`onArrow`, reveal on focus, `useFocusTrap`, `currentFocusKey`, real pointer moves only); `i18n` `tr`/`langCode`; theme units `--dp`/`--sp`/`--dpx`; `App.tsx` uses the shared toast (no `lang` prop). Docs: task file, CHANGELOG, ARCHITECTURE, notes in T-019, T-024, T-027, T-051.
 - **Review (two-axis, this session):** fixed: virtual grid clamping, re-measuring, `SmoothSpec` peek and easing, card menu anchored to a grid card, `pad`; failed image hidden in reused cells; slow hint focus boundary; DesignPreview spacing and probe label; hand-overs to T-030 (`EmptyState`, `screenEnter`) and T-033 (live card favourite). Judgement calls kept (details in the task file).
@@ -11,7 +24,7 @@
   - JavaScript grew 102 → 160 kB (11 kB is the Unicode letter class of `initialsOf`).
 - **Next step:** maintainer reviews PR #99; optional: measure fps and memory on the 55UR80 (device step 7).
 
-## Previous task
+## Task before T-011
 
 - **T-010 App shell, screen routing and webOS lifecycle (#10), branch `feat/T-010-app-shell`, merged into `dev` (PR #98).**
 - **Done:** `src/logic/nav-logic.ts` (screen priority of `MainActivity.kt`, detail trail, `back` per screen, `homeSignal`, `closePlayer`, `exitNow`), `src/logic/startup-logic.ts` (ported with `StartupLogicTest`), `src/ui/back.ts` (`useBack` = Compose `BackHandler`, key repeats ignored), `src/platform/lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, `window.close()`, `location.reload()`), `src/data/general.ts` (`lang`, `confirm_exit`), `indexForSetting` (`Lang.index`), `setRtl`, `src/app/App.tsx` shell with the exit toast, `src/app/placeholder.tsx` dev stand-in screens. Docs: task file, CHANGELOG, ARCHITECTURE, note in T-014.

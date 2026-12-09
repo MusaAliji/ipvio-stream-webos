@@ -11,14 +11,15 @@ Add the webOS JS service `com.ipvio.stream.webos.service` (Node, packaged in the
 ## Acceptance criteria
 
 - [x] App calls `ping` and shows the service Node version in a debug screen on the 55UR80.
-- [x] Service starts on demand and survives app suspend for the time we need (measured, documented). Measured: it does not outlive its calls; it exits 5 s after the last one, visible or hidden, and restarts in about 1 s. Enough for one fallback request per call; longer work (T-063) needs an activity. **Maintainer to confirm this reading.**
-- [x] Node versions recorded in `docs/ARCHITECTURE.md`. Measured only on webOS 25 (the 55UR80 was updated); webOS 4 (v0.12.2) and webOS 23 (v12.22.2) are LG's documented values; the ES5 service has not run on Node 0.12 yet (T-082).
+- [x] Service starts on demand and survives app suspend for the time we need (measured, documented). Measured: it does not outlive its calls; it exits 5 s after the last one, visible or hidden, and restarts in about 1 s. Enough for one fallback request per call; longer work (T-063) needs an activity. Accepted by the maintainer (2026-12-10).
+- [x] Node versions recorded in `docs/ARCHITECTURE.md`. Measured only on webOS 25 (the 55UR80 was updated); webOS 4 (v0.12.2) and webOS 23 (v12.22.2) are LG's documented values; the ES5 service has not run on Node 0.12 yet. Accepted by the maintainer (2026-12-10); verified in T-082.
 
 ## Decisions (maintainer, 2026-12-10)
 
 - Plan approved as proposed: service in plain ES5 (LG lists Node v0.12.2 for webOS 4.x), `lunaCall` over `PalmServiceBridge` instead of LG's webOSTV.js (no new dependency), dev page `#service`, `ares-package dist service`, ESLint parses `service/**/*.js` as ES5.
 - Test seams: `lunaCall`/`serviceCall` with a fake `PalmServiceBridge`; a check that `services.json`, `service/package.json` and `service.js` agree. The service itself only on the TV (`webos-service` exists only there).
 - The agent may install on the 55UR80 and drive the `#service` page through `ares-inspect`.
+- After review (2026-12-10): the lifetime criterion is met as "lives per call" (exits 5 s after the last call, restarts in about 1 s); long-lived work holds an activity (T-063). The Node criterion is met with LG's values for webOS 4 and 23, checked on the webOS 4 emulator in T-082. `service/package.json` keeps `version` (third copy of the app version, guarded by `service.test.ts`). The 55UR80 is recorded as webOS 25 in CLAUDE.md and the PR template.
 
 ## Done
 

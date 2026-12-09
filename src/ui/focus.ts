@@ -5,15 +5,15 @@ import {
   SpatialNavigation,
   type KeyPressDetails,
 } from '@noriginmedia/norigin-spatial-navigation-core';
+import { LongOk } from '../logic/long-ok';
 import { KEY } from '../platform/keys';
-import { LongOk } from './long-ok';
 
 /**
  * Spatial navigation (Norigin core) with a small Preact hook, modelled on
  * Norigin's React `useFocusable` (ADR 0001). Adds the Android key handling of
  * `Keys.kt`: a short OK runs on release like a Compose click, a long OK
- * (350 ms) and the Menu key run their own actions. Pointer hover (Magic
- * Remote cursor) moves focus; a pointer click is an OK.
+ * (350 ms) and the Menu key run their own actions. The Magic Remote pointer
+ * moves focus on hover, and its press works like OK (short or long).
  */
 
 /** Focus key of the parent; wrap children in its Provider (Norigin `FocusContext`). */
@@ -22,30 +22,29 @@ export const FocusContext = createContext(ROOT_FOCUS_KEY);
 export interface FocusableOptions {
   /** Fixed key, for `setFocus` or `preferredChildFocusKey`; otherwise generated. */
   focusKey?: string;
-  /** Short OK or a pointer click. */
+  /** Short OK or a pointer press. */
   onOk?: () => void;
   /** OK held for 350 ms, run on release (Android `onLong`). Without it a long OK is an OK. */
   onLongOk?: () => void;
-  /** Menu key (Android `onMenu`; `favKeys` passes the long-OK action here too). */
+  /**
+   * Menu key on this element or a focused descendant (Android `onMenu` in
+   * `onPreviewKeyEvent`); `favKeys` passes the long-OK action here too.
+   */
   onMenu?: () => void;
-  onFocus?: () => void;
   /** Child that gets focus on entry (Android `enterTo`, `FocusCompat.kt`). */
   preferredChildFocusKey?: string;
   /** Focus cannot leave this container by arrows (Android `exitTo` that stays). */
   isFocusBoundary?: boolean;
-  /** Re-entering this container focuses its last focused child (default true). */
-  saveLastFocusedChild?: boolean;
-  /** Report `hasFocusedChild` (default false). */
-  trackChildren?: boolean;
 }
 
-const registered = new Map<string, { current: FocusableOptions }>();
+/** Registered elements, for the Menu key to walk from the focused one up. */
+const menuTargets = new Map<string, { parent: string; opts: { current: FocusableOptions } }>();
 let lastOk = { by: '', at: 0 };
 let nextId = 0;
 
-// shortcut: webOS may send both a key OK and a click for one press while the
-// pointer is shown (not in LG's docs); the second within 300 ms is dropped.
-// Confirm on the 55UR80 and remove if only one arrives.
+// shortcut: webOS may send both a key OK and a pointer press for one OK while
+// the pointer is shown (not in LG's docs); the second within 300 ms is
+// dropped. Confirm on the 55UR80 and remove if only one arrives.
 function runOk(by: 'key' | 'pointer', run: () => void): void {
   const now = Date.now();
   if (lastOk.by !== by && now - lastOk.at < 300) return;
@@ -53,15 +52,26 @@ function runOk(by: 'key' | 'pointer', run: () => void): void {
   run();
 }
 
+/** The action for a press decided by `LongOk`: long OK, else OK, or none. */
+function okAction(press: 'short' | 'long' | null, o: FocusableOptions): (() => void) | undefined {
+  if (press === 'long' && o.onLongOk) return o.onLongOk;
+  return press ? o.onOk : undefined;
+}
+
 /** Starts spatial navigation and the Menu key; call once before rendering. */
 export function initFocus(): void {
   SpatialNavigation.init();
   window.addEventListener('keydown', (e) => {
     if (e.keyCode !== KEY.Menu) return;
-    const menu = registered.get(SpatialNavigation.getCurrentFocusKey())?.current.onMenu;
-    if (menu) {
-      e.preventDefault();
-      menu();
+    for (let k = SpatialNavigation.getCurrentFocusKey(); k;) {
+      const t = menuTargets.get(k);
+      const menu = t?.opts.current.onMenu;
+      if (menu) {
+        e.preventDefault();
+        menu();
+        return;
+      }
+      k = t?.parent ?? '';
     }
   });
 }
@@ -74,64 +84,70 @@ export function setFocus(focusKey: string): void {
 export function useFocusable<E extends HTMLElement = HTMLElement>(opts: FocusableOptions = {}) {
   const ref = useRef<E>(null);
   const [focused, setFocused] = useState(false);
-  const [hasFocusedChild, setHasFocusedChild] = useState(false);
   const parentFocusKey = useContext(FocusContext);
   const focusKey = useMemo(() => opts.focusKey ?? `sn:${++nextId}`, [opts.focusKey]);
   // Handlers read the latest options, so they stay stable for Norigin.
   const latest = useRef(opts);
   latest.current = opts;
 
-  const handlers = useMemo(() => {
-    const longOk = new LongOk();
-    return {
+  const longOk = useMemo(() => new LongOk(), []);
+  const handlers = useMemo(
+    () => ({
       onEnterPress: (details?: KeyPressDetails) => {
         if (details?.pressedKeys['enter'] === 1) longOk.press(Date.now());
       },
       onEnterRelease: () => {
-        const press = longOk.release(Date.now());
-        const o = latest.current;
-        if (press === 'long' && o.onLongOk) runOk('key', o.onLongOk);
-        else if (press && o.onOk) runOk('key', o.onOk);
+        const run = okAction(longOk.release(Date.now()), latest.current);
+        if (run) runOk('key', run);
       },
       onArrowPress: () => true,
       onArrowRelease: () => {},
-      onFocus: () => latest.current.onFocus?.(),
+      onFocus: () => {},
       onBlur: () => {},
-    };
-  }, []);
+    }),
+    [longOk],
+  );
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return; // the ref is not on an element
-    registered.set(focusKey, latest);
+    menuTargets.set(focusKey, { parent: parentFocusKey, opts: latest });
     SpatialNavigation.addFocusable({
       ...handlers,
       focusKey,
       node,
       parentFocusKey,
       preferredChildFocusKey: opts.preferredChildFocusKey,
-      saveLastFocusedChild: opts.saveLastFocusedChild ?? true,
-      trackChildren: opts.trackChildren ?? false,
+      saveLastFocusedChild: true,
+      trackChildren: false,
       isFocusBoundary: opts.isFocusBoundary ?? false,
       autoRestoreFocus: true,
       forceFocus: false,
       focusable: true,
       onUpdateFocus: (f = false) => setFocused(f),
-      onUpdateHasFocusedChild: (f = false) => setHasFocusedChild(f),
+      onUpdateHasFocusedChild: () => {},
     });
+    // Pointer only on elements with an action: hovering a container would
+    // focus its last child first and make focus flicker.
+    const pointer = Boolean(opts.onOk || opts.onLongOk || opts.onMenu);
     const hover = () => {
       if (SpatialNavigation.getCurrentFocusKey() !== focusKey) setFocus(focusKey);
     };
-    const click = () => {
-      const run = latest.current.onOk;
+    const down = () => longOk.press(Date.now());
+    const up = () => {
+      const run = okAction(longOk.release(Date.now()), latest.current);
       if (run) runOk('pointer', run);
     };
-    node.addEventListener('mouseenter', hover);
-    node.addEventListener('click', click);
+    if (pointer) {
+      node.addEventListener('mouseenter', hover);
+      node.addEventListener('mousedown', down);
+      node.addEventListener('mouseup', up);
+    }
     return () => {
       node.removeEventListener('mouseenter', hover);
-      node.removeEventListener('click', click);
-      registered.delete(focusKey);
+      node.removeEventListener('mousedown', down);
+      node.removeEventListener('mouseup', up);
+      menuTargets.delete(focusKey);
       SpatialNavigation.removeFocusable({ focusKey });
     };
   }, [focusKey]);
@@ -148,5 +164,5 @@ export function useFocusable<E extends HTMLElement = HTMLElement>(opts: Focusabl
     });
   }, [focusKey, handlers, opts.preferredChildFocusKey, opts.isFocusBoundary]);
 
-  return { ref, focused, hasFocusedChild, focusKey, focusSelf: () => setFocus(focusKey) };
+  return { ref, focused, focusKey };
 }

@@ -6,7 +6,8 @@
 
 /** Calls [cb] with `true` when the app is hidden and `false` when shown again. Returns the unsubscribe. */
 export function onVisibility(cb: (hidden: boolean) => void): () => void {
-  const h = () => cb(document.hidden);
+  // `document.hidden` stays false on webOS 23 (55UR80) while `visibilityState` is "hidden".
+  const h = () => cb(document.visibilityState === 'hidden');
   document.addEventListener('visibilitychange', h);
   return () => document.removeEventListener('visibilitychange', h);
 }

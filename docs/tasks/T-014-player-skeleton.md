@@ -83,6 +83,7 @@ Medium.
   - Held media keys repeated seeks. Held keys are now ignored (Android ignores repeats except for Left/Right fast seeking).
   - The failure text was translated twice. The message is now kept as German keys and translated at display.
   - The reconnect message moved to `RetryLogic.message`, with a test. One `engine()` helper for the current engine.
+  - Found on the 55UR80: `document.hidden` is always false on webOS 23, so `onVisibility` now reads `visibilityState` (see Test results).
 - Not changed:
   - The key handling stays in the screen. It grows with T-041/T-042, which should move it into a logic function once the full key table is ported.
   - Aspect modes stay bare indexes, because the saved value is the index; their names are in `ASPECT_NAMES`.
@@ -100,7 +101,12 @@ Medium.
   - Back leaves with no `<video>` left.
   - HLS live plays. OK shows the bar and keeps playing; the bar hides after 4 s; Back lands on Live TV.
   - A 404 link shows "Connection lost – retrying (1/3)" to "(3/3)", then "Playback not possible.  Go back with the Back key."; Back leaves.
-- 55UR80 and emulator: **not run**.
+- 55UR80 (webOS 23, 2026-12-09), driven by the agent through `ares-inspect` (keys sent through the DevTools protocol, state read from the page):
+  - The same scripted pass as on the PC, without the 404 stream (your `dev_playback_streams` was left untouched): 23/23 pass. HLS VOD and HLS live play; seek, pause/bar/Back, the aspect popup, Zoom 133 % (2553 × 1436) and the crop hint work. The simulated hide pauses, and the simulated show plays on.
+  - A real app switch (`ares-launch com.webos.app.home`, then relaunching the app) found a bug: on webOS 23, `document.hidden` stays `false` while `visibilityState` is `"hidden"` (and `webkitHidden` is `true`). The player's pause never ran; webOS paused and resumed the video by itself. `onVisibility` (`src/platform/lifecycle.ts`) now reads `visibilityState`. After the fix, our handler calls `pause()` when the app goes away and `play()` on return; the player stays open (`webOSRelaunch`).
+  - Opening a stream and leaving with Back, 10 times: it played every time, and no `<video>` was left after each Back.
+- Not run on the device: the picture itself (aspect modes, bar look; needs eyes on the screen), the real Home key on the remote (the app switch above stands in), network unplug (step 7), FF/Rewind on a standard remote, your own live `.ts`, and the T-013 device steps.
+- Emulator: **not run**.
 
 ## Device test steps (55UR80)
 

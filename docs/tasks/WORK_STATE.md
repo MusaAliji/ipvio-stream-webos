@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-010 App shell, screen routing and webOS lifecycle (#10), branch `feat/T-010-app-shell` (from `dev`), not pushed, no PR yet.
+- **Current task:** T-010 App shell, screen routing and webOS lifecycle (#10), branch `feat/T-010-app-shell`, PR #98 into `dev`.
 - **Done:** `src/logic/nav-logic.ts` (screen priority of `MainActivity.kt`, detail trail, `back` per screen, `homeSignal`, `closePlayer`, `exitNow`), `src/logic/startup-logic.ts` (ported with `StartupLogicTest`), `src/ui/back.ts` (`useBack` = Compose `BackHandler`, key repeats ignored), `src/platform/lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, `window.close()`, `location.reload()`), `src/data/general.ts` (`lang`, `confirm_exit`), `indexForSetting` (`Lang.index`), `setRtl`, `src/app/App.tsx` shell with the exit toast, `src/app/placeholder.tsx` dev stand-in screens. Docs: task file, CHANGELOG, ARCHITECTURE, note in T-014.
 - **Review (two-axis, this session):** fixed: Back key auto-repeat skipped the exit confirmation; quit-at-once vs confirm-exit decided in logic; `shortcut:` comments. Not changed: Back order (matches Compose), overlays only a documented slot, dev placeholder state changes by hand.
 - **Test results:** PC: typecheck, lint, Vitest (22 files, 258 tests), `npm run package` pass. Headless Chrome on the built bundle from `file://`: 13/13 (routing, Back walk, live player to Live TV, relaunch, exit toast and quit, held Back). 55UR80 and emulator: **not run**.
@@ -8,7 +8,7 @@
 - **Open problems:**
   - Settings read for profile 0 only (T-055); start tab Home (T-052); `adding`/list/Boomer flags are stand-ins (T-019, T-024, T-059).
   - Whether `navigator.language` on webOS follows the TV menu language is unverified.
-- **Next step:** maintainer reviews; push the branch and open the PR into `dev`; run the device test steps in the task file on the 55UR80.
+- **Next step:** maintainer runs the device test steps (task file, PR #98) on the 55UR80 and reviews the PR.
 
 ## Previous task
 

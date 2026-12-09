@@ -4,9 +4,11 @@
 - **Decisions (maintainer, 2026-12-09):** scope approved as proposed: positions live in `ipvio_watch`, `ipvio_eprog`, `ipvio_resumelog` (Android `WatchStore`, `EpProgress`, `ResumeLog`); `ipvio_playback` (`PlaybackPrefs`, quality) moves to T-046; Android has no resume prompt, criteria reworded; next-episode entry to T-044, `WatchStore.target` to T-032. Test seams: `ResumeLogic`, `RecentSortLogic`, the stores over `memoryStore`; screen wiring in the browser and on the TV.
 - **Done:** `src/logic/resume-logic.ts` (+ `EpisodeLogicTest` cases), `src/logic/recent-sort-logic.ts` (+ `RecentSortLogicTest`, stable on Chromium 53), `src/data/watch.ts` (`watchStore`, `epProgress`, `resumeLog`, `saveProgress`) with tests; `PlayReq` `itemId`/`startMs`/`season`/`episode`; player saves every 5 s, when hidden and on close, starts at `startMs`; `App` gets `store`/`profile` from `main.tsx`; dev placeholder "Continue watching" row. Docs: task file, CHANGELOG, ARCHITECTURE, notes in T-030, T-032, T-034, T-044, T-046, T-052, T-058, T-063.
 - **Review (two-axis, this session):** fixed: `saveProgress` now follows Android's two branches (`listed` flag, `false` until T-019); German log keys in the docs; ARCHITECTURE rows; placeholder takes store/profile from `App`. Not changed: details in the task file. Android never writes `(0, 0)` progress for a movie that is in the playlist (likely an Android bug); maintainer (2026-12-09): keep it as Android.
-- **Test results:** PC: typecheck, lint, Vitest (36 files, 376 tests), `npm run package` pass. Headless desktop Chrome 158 on the built bundle from `file://`: 14/14 (resume at the seeded position, 5 s tick, hide, Back, 30 s minimum, log). 55UR80 and emulator: **not run**.
-- **Open problems:** none known. `localStorage` is written every 5 s while a movie plays (two small entries).
-- **Next step:** maintainer reviews the PR and runs the device test steps in the task file.
+- **Test results:** PC: typecheck, lint, Vitest (36 files, 376 tests), `npm run package` pass. Headless desktop Chrome 158 on the built bundle from `file://`: 14/14 (resume at the seeded position, 5 s tick, hide, Back, 30 s minimum, log). 55UR80 (agent via `ares-inspect`): device steps 1–6 pass (21/21 checks, real app switch and full close). Emulator: **not run**.
+- **Open problems:**
+  - Found on the 55UR80, belongs to T-014/T-041: Right presses in quick succession lose steps on the TV (20 presses 0.9 s apart moved about 12 steps on "HLS TS Big Buck Bunny"); likely the TV's own HLS player reports the old position until a seek lands, and the T-014 seek starts from `position()` (unverified). Android avoids this with its scrub target (T-041).
+  - `localStorage` is written every 5 s while a movie plays (two small entries).
+- **Next step:** maintainer reviews PR #103.
 
 ## Previous task
 

@@ -70,7 +70,14 @@ Low. `localStorage` writes every 5 s while a movie plays (two small entries); a 
 
 - PC: typecheck, lint, Vitest (36 files, 376 tests), `npm run package` pass.
 - Headless desktop Chrome 158 on the built bundle from `file://` (1920 × 1080, keys through the DevTools protocol): 14/14. A seeded `ipvio_watch` entry shows in the dev row and starts at 2:00; the 5 s tick updates `p` and `d` (ms) and writes `ipvio_eprog` `0:0:<s>:<s>`; hiding pauses and saves the exact position; Back frees the `<video>` and saves; small moves of a known entry are not logged; a new title under 30 s is not remembered, from 30 s it is first in the list and logged as "saved: …".
-- 55UR80: **not run**. Emulator: **not run**.
+- 55UR80 (webOS 23, 2026-12-09), driven by the agent through `ares-inspect` (Magic Remote pointer and keys through the DevTools protocol, state read from the page; `localStorage` not cleared): device steps 1–6 pass, 21/21 checks.
+  - Step 1: BBB past 1:00, Back: saved 66.80 s exactly, row "Resume: HLS TS Big Buck Bunny · 01:06". Step 2: resume starts at 66.80 s.
+  - Step 3: a real app switch (`ares-launch com.webos.app.home`): hidden, paused, the position saved at 68.67 s and kept while away; relaunch plays on from there; Back saves 74.91 s.
+  - Step 4: after `ares-launch --close` and a relaunch the row is still there ("· 01:14").
+  - Step 5: resumed, sought into the last minute, after one save the entry is gone and the log says "finished: HLS TS Big Buck Bunny … 589s/634s".
+  - Step 6: 35 s of "HLS live (Unified)", Back: no new entry, lands on Live TV.
+  - Found, not part of this task: Right presses in quick succession lose steps on the TV (20 presses 0.9 s apart moved about 12 steps on "HLS TS Big Buck Bunny"); likely the TV's own HLS player reports the old position until a seek lands, and the T-014 seek starts from `position()` (unverified). Android avoids this with its scrub target (T-041). The first step-5 runs failed for that reason only; a note is in T-041.
+- Emulator: **not run**.
 
 ## Device test steps (55UR80)
 

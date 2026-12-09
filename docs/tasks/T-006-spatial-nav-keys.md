@@ -1,6 +1,6 @@
 # T-006 Spatial navigation and remote keys
 
-**Status:** in review  
+**Status:** in review (device test passed)  
 **Issue:** #6  
 **Milestone:** M0 Scaffold
 
@@ -13,7 +13,7 @@ Integrate Norigin spatial navigation and port the key handling: arrows, OK, long
 - [x] A key test screen shows every key from the LG Magic Remote and the standard remote. (`index.html#keys`; Magic Remote keys verified on the 55UR80, standard-remote media keys not tested: no such remote at hand.)
 - [x] Long OK fires after ~0.35 s; a short OK still activates.
 - [x] Back never exits the app without the exit flow of T-010.
-- [ ] Pointer (Magic Remote cursor) hover moves focus.
+- [x] Pointer (Magic Remote cursor) hover moves focus.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
@@ -52,7 +52,7 @@ Low.
   - Short OK logs "OK on tile N". Long OK: holding OK sends one keydown, repeats every ~50 ms with `repeat=true`, one keyup; exactly one "Long OK on tile 3" was logged.
   - Not received: Play, Pause, Stop, Rewind, Fast-forward (the Magic Remote has no media keys; not tested, no standard remote at hand) and Menu (LG remotes have none).
   - Also received: keyCode 1536 when the pointer cursor appears (webOS cursor-show code, not a remote key).
-  - Pointer hover and pointer long press: not confirmed by the event recording.
+  - Pointer (confirmed by the maintainer): hover moves focus, one OK press with the cursor shown logs exactly one entry. Whether webOS sends a key OK and a pointer press together (and the 300 ms de-dup in `focus.ts` drops one) was not recorded.
 - Emulator (webOS 4, 6): **not run**.
 
 ### Device test steps (55UR80)

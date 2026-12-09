@@ -13,6 +13,10 @@ Port the sidebar: ids 0 Home … 10 Sport, default order 0,3,1,2,10,6,7,8,9,4,5,
 - [ ] Pixel comparison with Android screenshots for all three positions.
 - [ ] Menu rules match `MenuLogic`.
 
+## Notes from T-011
+
+- The sidebar's own icons (`Sidebar.kt` `MenuIcon`, drawn per menu id) were left for this task; the app, filter and player icons are SVG in `src/ui/icons.tsx` (T-011), drawn the same way.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Sidebar.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Sidebar.kt)

@@ -40,19 +40,6 @@ body {
   height: 100%;
 }
 
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: 96px;
-  transform: translateX(-50%);
-  padding: 16px 32px;
-  border-radius: var(--radius-m, 12px);
-  background: rgba(40, 40, 40, 0.92);
-  color: #ffffff;
-  font-size: var(--text-body, 28px);
-  white-space: nowrap;
-}
-
 /* Placeholder screens (src/app/placeholder.tsx), until the real screens exist. */
 .dev__state,
 .dev__log {

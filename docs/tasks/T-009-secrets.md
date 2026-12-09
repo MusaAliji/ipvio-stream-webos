@@ -1,6 +1,6 @@
 # T-009 Secrets at rest: WebCrypto key with plaintext fallback
 
-**Status:** ready-for-agent  
+**Status:** in review  
 **Issue:** #9  
 **Milestone:** M0 Scaffold
 
@@ -30,6 +30,23 @@ Medium: `crypto.subtle` availability on `file://` must be verified on device.
 
 - #8 (T-008) Storage layer: SharedPreferences mirror, IndexedDB, Java hashCode
 
+## Notes
+
+- Scope: the `Secrets` module only (`src/data/secrets.ts`). Reading and writing `lists_enc` / `lists` (and `pending_enc`, `lists_enc_unreadable`) is the playlist store, T-019, which calls `secrets.encrypt`/`decrypt` the way Android `PlaylistStore.kt` calls `Secrets`.
+- Unlike Android, `encrypt`/`decrypt` are async (WebCrypto and IndexedDB are). Token format, prefix `v1:`, 12-byte IV, 128-bit tag and standard Base64 without line breaks match Android.
+- The key (`ipvio_secrets_v1`, AES-256-GCM, non-extractable) lives in its own IndexedDB database `ipvio_secrets`, so clearing the cache database never makes saved playlists unreadable. A key that cannot be saved counts as no key (otherwise every token would be unreadable after a restart); the next call tries again.
+- "Record in Diagnostics": `secrets.plainFallback` is the record, like Android `Secrets.plainFallback`. Android shows it as a hint on the Playlists settings page (`SettingsHub.kt` `PlaylistPage`); that hint is ported with T-054.
+- Nothing is logged.
+
 ## Test results
 
-_Filled in by the PR: checks run, device test on the 55UR80._
+- PC (2026-12-09): `npm run lint`, `npm run typecheck`, `npm test` (18 files, 232 tests; new `src/data/secrets.test.ts`: round trip and token format, fresh IV, key kept across a restart, one key for overlapping first calls, fallback without `crypto.subtle`, fallback and retry when the key cannot be saved, tampered/foreign/malformed tokens) and `npm run package` pass.
+- Headless desktop Chrome on the built legacy bundle from `file://` (`index.html#secrets`, DevTools protocol, one profile, browser closed between runs): `crypto.subtle` exists on `file://`; round trip PASS; second start decrypts the token from the first (key kept in IndexedDB) PASS. With `crypto.subtle` hidden: "no key, plain text fallback", `plainFallback: true`.
+- 55UR80: **not run**. Emulator (webOS 4): **not run**.
+
+### Device test steps (55UR80)
+
+1. `npm run deploy`, then `ares-inspect -d lgtv com.ipvio.stream.webos --open` and run `location.hash = '#secrets'; location.reload()` in the console.
+2. Expect `crypto.subtle: yes`, `Round trip: PASS`, `plainFallback: false`.
+3. Close the app fully, start it again and repeat step 1: expect `Previous start: PASS` (the key survived the restart).
+4. In the webOS 4 emulator, repeat steps 1–3. If `crypto.subtle: no`, expect `Round trip: no key, plain text fallback` and `plainFallback: true`.

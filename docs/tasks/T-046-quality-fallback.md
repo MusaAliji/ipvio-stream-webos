@@ -17,6 +17,10 @@ Port quality choice, variant fallback on errors and dead stream tracking (`ipvio
 - `QualityLogic`, `StallLogic` and `DeadLinkLogic` are ported in `src/logic/playback-logic.ts`. `onFail(e)` of `createPlayer` carries `e.status` and `e.code`; `RetryLogic.isDecoderError(e.code)` is Android's `decoder` flag. Count stalls from `onState("buffering")` after the first `"ready"`.
 - Native and DASH errors have no HTTP status (`docs/PARITY.md`), so `DeadLinkLogic.counts` sees 0 for them.
 
+## Notes from T-015
+
+- `PlaybackPrefs` (`Playback.kt`, file `ipvio_playback`: `quality`, `fallback`, `probe`, `learned_cap`, `fails_4k`) belongs here; T-015 did not port it (maintainer, 2026-12-09).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`LiveQuality.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/LiveQuality.kt)

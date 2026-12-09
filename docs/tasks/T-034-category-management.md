@@ -13,6 +13,10 @@ Port category management logic and its on-TV menus: order, hide, ignore groups, 
 - [ ] Ported tests pass.
 - [ ] Prefs keys equal Android.
 
+## Notes from T-015
+
+- Private categories: skip private ids in `watchStore.save` and `epProgress.put` (`src/data/watch.ts`, `shortcut:` comments), call `watchStore.removeAll` and port `ResumeLog.removeFor` when a category is made private.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`CatOrder.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/CatOrder.kt)

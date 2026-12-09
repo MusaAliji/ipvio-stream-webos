@@ -14,8 +14,9 @@ import {
 
 const detail = { kind: 'detail', id: 'm1' } as const;
 const person = { kind: 'person', id: 'p1' } as const;
-const movie = { title: 'Movie', url: 'http://example.com/m.mp4', live: false };
-const channel = { title: 'Channel', url: 'http://example.com/c.ts', live: true };
+const req = { itemId: '1', startMs: 0, season: 0, episode: 0 };
+const movie = { ...req, title: 'Movie', url: 'http://example.com/m.mp4', live: false };
+const channel = { ...req, title: 'Channel', url: 'http://example.com/c.ts', live: true };
 
 /** Every screen open at once, as MainActivity can have it. */
 const full: Nav = {

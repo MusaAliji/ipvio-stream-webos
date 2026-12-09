@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { tr } from '../i18n';
 import { TAB_HOME, back, exitNow, homeSignal, screenOf, startNav } from '../logic/nav-logic';
 import { exitApp, onRelaunch } from '../platform/lifecycle';
+import type { KeyValueStore } from '../platform/storage';
 import { useBack } from '../ui/back';
 import { ToastHost, showToast } from '../ui/overlays';
 import { PlayerScreen } from '../ui/player-screen';
@@ -12,6 +13,9 @@ export interface AppProps {
   confirmExit: boolean;
   /** Player aspect mode at the start ("Default aspect ratio", `ipvio_general` `aspect`). */
   aspect: number;
+  /** Preference files and the active profile, for "Continue watching". */
+  store: KeyValueStore;
+  profile: number;
 }
 
 /**
@@ -22,7 +26,7 @@ export interface AppProps {
  * T-055: the profile picker ("Who's watching?") goes in front of this when
  * `Profiles.needsPicker` (Android `App(pick)`).
  */
-export function App({ confirmExit, aspect }: AppProps) {
+export function App({ confirmExit, aspect, store, profile }: AppProps) {
   // shortcut: start tab Home and nothing to add until the settings (T-052, `resolveStartTab`)
   // and the playlist store (T-019: `adding` when no playlist is saved) exist.
   const [nav, setNav] = useState(() => startNav(TAB_HOME));
@@ -50,7 +54,13 @@ export function App({ confirmExit, aspect }: AppProps) {
   return (
     <div class="shell">
       {nav.play ? (
-        <PlayerScreen key={nav.play.url} req={nav.play} defaultAspect={aspect} />
+        <PlayerScreen
+          key={nav.play.url}
+          req={nav.play}
+          defaultAspect={aspect}
+          store={store}
+          profile={profile}
+        />
       ) : (
         <Placeholder
           key={`${screen}-${nav.trail.length}`}

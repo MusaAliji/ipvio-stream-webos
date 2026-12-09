@@ -25,14 +25,21 @@ export interface TopPage {
 }
 
 /**
- * What plays (Android `PlayReq`, as far as the player uses it). Item id,
- * resume position, episode, variants and catch-up join with their tasks.
+ * What plays (Android `PlayReq`, as far as the player uses it). TMDB id,
+ * variants, note and catch-up join with their tasks.
  */
 export interface PlayReq {
   title: string;
   url: string;
+  /** Item id (the series id for an episode): the key of "Continue watching". */
+  itemId: string;
   /** Live or catch-up (Android `p.live || p.archive != null`). */
   live: boolean;
+  /** Resume position in ms (0 = from the start). */
+  startMs: number;
+  /** Episode of a series; 0, 0 for a movie or channel. */
+  season: number;
+  episode: number;
 }
 
 /** The screen state of `AppContent`. */

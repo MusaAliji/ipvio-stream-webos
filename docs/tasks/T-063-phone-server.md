@@ -15,6 +15,10 @@ Run the HTTP server in the service on ports 8765–8775 with the 4-digit code, r
 - [ ] Lifetime limits documented.
 - [ ] Ported tests pass.
 
+## Notes from T-015
+
+- Phone search start and the remote's "Continue watching" list read `watchStore` (`src/data/watch.ts`): a movie or the same episode continues at `e.pos` (Android `RemoteHub.playReq`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PhoneImport.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PhoneImport.kt)

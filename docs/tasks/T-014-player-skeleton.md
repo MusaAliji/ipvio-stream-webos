@@ -14,6 +14,11 @@ Fullscreen player screen on top of T-013: play/pause, seek, back, loading and er
 - [ ] Aspect modes equal Android.
 - [ ] Back returns to the previous screen and releases the decoder.
 
+## Notes from T-010
+
+- Pause when the app is hidden: subscribe to `onVisibility` (`src/platform/lifecycle.ts`) and pause on `hidden` (Android pauses in `onStop`). The shell keeps the player open across a relaunch (`homeSignal`).
+- Back: register the player's Back with `useBack` (`src/ui/back.ts`); leaving calls `closePlayer` (`src/logic/nav-logic.ts`), which lands on Live TV for live and catch-up.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlayerScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlayerScreen.kt)

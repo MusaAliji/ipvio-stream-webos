@@ -1,6 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CODES, NATIVE } from './codes';
-import { direction, indexForSystem, isRtl, register, translate } from './i18n-core';
+import {
+  direction,
+  indexForSetting,
+  indexForSystem,
+  isRtl,
+  register,
+  translate,
+} from './i18n-core';
 import en from './en.json';
 import tr from './tr.json';
 import bs from './bs.json';
@@ -161,5 +168,18 @@ describe('reading direction', () => {
     expect(isRtl(EN)).toBe(false);
     expect(direction(EN)).toBe('ltr');
     expect(direction(DE)).toBe('ltr');
+  });
+});
+
+// Android Lang.index: "" = device language, an unknown code = German.
+describe('indexForSetting', () => {
+  it('uses the device language when the setting is blank', () => {
+    expect(indexForSetting('', 'tr')).toBe(TR);
+    expect(indexForSetting(' ', 'ja')).toBe(EN);
+  });
+
+  it('uses the chosen language, an unknown code falls back to German', () => {
+    expect(indexForSetting('ar', 'tr')).toBe(AR);
+    expect(indexForSetting('xx', 'tr')).toBe(DE);
   });
 });

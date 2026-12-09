@@ -76,6 +76,11 @@ export function initFocus(): void {
   });
 }
 
+/** Flips Left and Right for a right-to-left language (Arabic). */
+export function setRtl(rtl: boolean): void {
+  SpatialNavigation.updateRtl(rtl);
+}
+
 /** Moves focus to the element or container with this key. */
 export function setFocus(focusKey: string): void {
   void SpatialNavigation.setFocus(focusKey);

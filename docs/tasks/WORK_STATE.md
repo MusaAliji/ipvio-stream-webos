@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-014 Player screen skeleton with basic controls (#14), branch `feat/T-014-player-skeleton`, PR into `dev` (see below).
+- **Current task:** T-014 Player screen skeleton with basic controls (#14), branch `feat/T-014-player-skeleton`, PR #102 into `dev`.
 - **Decisions (maintainer, 2026-12-09):** live resume reloads instead of seeking to the live edge (PARITY entry); scope approved as proposed: skeleton only (OK play/pause, Left/Right ±10 s at once, media keys, minimal bar with Play/Pause and Aspect, Back, pause while hidden); `PlayReq` gets title and url; `General` reads `aspect`; the dev placeholder lists the test streams. Scrubbing, seek step, digits, zapping and the full OSD stay with T-041/T-042.
 - **Done:** `src/logic/aspect-logic.ts` (+ `AspectLogicTest` port, `area` per mode), `RetryLogic.message` (+ test), `src/ui/player-screen.tsx`/`.css`, `App` renders the player for `nav.play`, `general.ts` `aspect`, placeholder stream row. Docs: task file (decisions, review, test results, device steps), CHANGELOG, ARCHITECTURE, notes in T-041, T-042, T-053.
 - **Review (two-axis, this session):** fixed: a reconnect or first load while hidden played in the background; FF/Rewind under the aspect popup; held media keys repeated; failure text translated twice; reconnect message moved to logic. Not changed: details in the task file.

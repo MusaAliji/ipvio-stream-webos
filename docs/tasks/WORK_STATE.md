@@ -4,12 +4,12 @@
 - **Decision (maintainer, 2026-12-09):** plan approved as proposed: icons, widgets, cards, overlays, loading overlay as a display component, own virtual grid (no dependency), gallery at `index.html#components`; `Field` to T-024, `LangPicker`/`LoadFun` to the playlist tasks, `MenuIcon` to T-027.
 - **Done:** `src/ui/icons.tsx` (75 icons as SVG), `components.tsx`, `cards.tsx`, `overlays.tsx` (popup, card menu, dialog, toast in a body layer), `loading-overlay.tsx`, `design-preview.tsx`, `virtual-grid.tsx` + `src/logic/virtual-window.ts`, `src/logic/card-logic.ts`, `gallery-page.tsx`/`.css`, `components.css`; `focus.ts` (`onArrow`, reveal on focus, `useFocusTrap`, `currentFocusKey`, real pointer moves only); `i18n` `tr`/`langCode`; theme units `--dp`/`--sp`/`--dpx`; `App.tsx` uses the shared toast (no `lang` prop). Docs: task file, CHANGELOG, ARCHITECTURE, notes in T-019, T-024, T-027, T-051.
 - **Review (two-axis, this session):** fixed: virtual grid clamping, re-measuring, `SmoothSpec` peek and easing, card menu anchored to a grid card, `pad`; failed image hidden in reused cells; slow hint focus boundary; DesignPreview spacing and probe label; hand-overs to T-030 (`EmptyState`, `screenEnter`) and T-033 (live card favourite). Judgement calls kept (details in the task file).
-- **Test results:** PC: typecheck, lint, Vitest (25 files, 278 tests), `npm run package` pass. Headless Chrome on the built bundle from `file://`: 33/33 (details in the task file), Arabic mirrored and Left moves forward. 55UR80 and emulator: **not run**.
+- **Test results:** PC: typecheck, lint, Vitest (25 files, 278 tests), `npm run package` pass. Headless Chrome on the built bundle from `file://`: 33/33 (details in the task file), Arabic mirrored and Left moves forward. 55UR80 (2026-12-09): deployed, gallery renders with 75 icons; maintainer's visual check: looks good; fps and memory **not measured**. Emulator: **not run**.
 - **Open problems:**
-  - 60 fps and flat memory for the 20,000-item grid are only measured on the PC (heap flat after GC); the 55UR80 check is device step 7.
+  - 60 fps and flat memory for the 20,000-item grid: measured on the PC only (heap flat after GC); on the 55UR80 checked visually (looks good), not measured.
   - Focus entering a virtual grid returns to the last focused card, not the nearest one (`shortcut:`).
   - JavaScript grew 102 → 160 kB (11 kB is the Unicode letter class of `initialsOf`).
-- **Next step:** maintainer runs the device test steps (task file, PR #99) on the 55UR80 and reviews the PR.
+- **Next step:** maintainer reviews PR #99; optional: measure fps and memory on the 55UR80 (device step 7).
 
 ## Previous task
 

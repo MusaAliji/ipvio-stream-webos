@@ -8,6 +8,8 @@
 
 Port the playlists tile: list, edit window, refresh plans, User-Agent choice.
 
+Includes the hint shown when secrets fall back to plain text (`SettingsHub.kt` `PlaylistPage`, `Secrets.plainFallback`; webOS: `secrets.plainFallback` from T-009).
+
 ## Acceptance criteria
 
 - [ ] All options act like Android.

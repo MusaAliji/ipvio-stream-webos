@@ -21,6 +21,10 @@ describe('buildThemeVars', () => {
     expect(v['--sidebar-collapsed']).toBe('106.538px'); // 92 * 1920 / 1658
     expect(v['--text-body']).toBe('27.2px');
     expect(v['--fit-x']).toBe('0px');
+    // Units for component CSS: calc(N * var(--dp)).
+    expect(v['--dp']).toBe('1.7px'); // 2 * 0.85
+    expect(v['--sp']).toBe('1.7px');
+    expect(v['--dpx']).toBe('1.158px'); // 1920 / 1658
   });
 
   it('follows a theme change in Look', () => {

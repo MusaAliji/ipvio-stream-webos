@@ -6,6 +6,7 @@ import { exitApp } from './platform/lifecycle';
 import { localStorageStore } from './platform/storage';
 import { initBack } from './ui/back';
 import { initFocus, setRtl } from './ui/focus';
+import { GalleryPage } from './ui/gallery-page';
 import { KeysPage } from './ui/keys-page';
 import { SecretsPage } from './ui/secrets-page';
 import { TokenPage } from './ui/tokens-page';
@@ -28,18 +29,26 @@ const pages: Record<string, () => preact.JSX.Element> = {
   '#secrets': SecretsPage,
 };
 const Page = pages[location.hash];
+// Startup order of Android MainActivity.onCreate, as far as ported: settings,
+// then the UI language (dictionary loaded before the first frame), then the shell.
+// shortcut: profile 0 only; the active profile and its picker come with T-055.
+const general = readGeneral(localStorageStore(), 0);
+const lang = indexForSetting(general.lang, navigator.language.split('-')[0] ?? '');
 if (root && Page) render(<Page />, root);
-else if (root) {
-  // Startup order of Android MainActivity.onCreate, as far as ported: settings,
-  // then the UI language (dictionary loaded before the first frame), then the shell.
-  // shortcut: profile 0 only; the active profile and its picker come with T-055.
-  const general = readGeneral(localStorageStore(), 0);
-  const lang = indexForSetting(general.lang, navigator.language.split('-')[0] ?? '');
+else if (root && location.hash === '#components') {
+  // Dev-only component gallery (T-011): in the UI language, Back closes its popups and dialogs.
+  initBack(() => {});
+  const show = () => {
+    setRtl(isRtl(lang));
+    render(<GalleryPage />, root);
+  };
+  setLanguage(lang).then(show, show);
+} else if (root) {
   // Back reaches the app because appinfo.json sets disableBackHistoryAPI; with no handler Back quits, like Android.
   initBack(exitApp);
   const start = () => {
     setRtl(isRtl(lang));
-    render(<App lang={lang} confirmExit={general.confirmExit} />, root);
+    render(<App confirmExit={general.confirmExit} />, root);
   };
   // A dictionary that fails to load leaves the German keys; the app still starts.
   setLanguage(lang).then(start, start);

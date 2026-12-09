@@ -3,13 +3,12 @@
  * use and registers it with the pure `i18n-core`, then translates and applies
  * the reading direction. German (index 0) needs no dictionary: it is the key.
  *
- * The screens call `translate(germanText, index)`; the active language index
- * comes from the settings once they are ported (Android `Lang.index`), and a
- * `tr(germanText)` shorthand like Android `Lang.tr` comes with them.
+ * Screens and components call `tr(germanText)` (Android `Lang.tr`), which
+ * translates into the language last set by `setLanguage` (Android `Lang.index`).
  */
 
 import { CODES, type LangCode } from './codes';
-import { isRegistered, register } from './i18n-core';
+import { isRegistered, register, translate } from './i18n-core';
 import { applyDirection } from './direction';
 
 export { CODES, NATIVE, type LangCode } from './codes';
@@ -40,5 +39,14 @@ export async function loadLanguage(index: number): Promise<void> {
 export async function setLanguage(index: number): Promise<number> {
   await loadLanguage(index);
   applyDirection(index);
+  current = index;
   return index;
 }
+
+let current = 0;
+
+/** Android `Lang.tr`: the German key in the UI language (German until `setLanguage`). */
+export const tr = (text: string): string => translate(text, current);
+
+/** Android `Lang.code()`: code of the UI language. */
+export const langCode = (): LangCode => CODES[current] as LangCode;

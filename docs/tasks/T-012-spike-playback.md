@@ -39,6 +39,58 @@ Needs a person at the TV to judge picture, sound, subtitle timing and zapping on
 
 - #1 (T-001) Project scaffold: Vite, TypeScript, Preact, packaging
 
+## Agent part (branch `feat/T-012-playback-probe`)
+
+The measurements need a person at the TV; the agent built the tools and the
+document to fill.
+
+- Maintainer approved (2026-12-09) hls.js, mpegts.js and dash.js as pinned
+  devDependencies for the spike: `hls.js` 1.7.5 (Apache-2.0), `mpegts.js`
+  1.8.2 (Apache-2.0), `dashjs` 5.3.0 (BSD-3-Clause). They ship in the `.ipk`
+  (lazy chunks, loaded only by the probe); licences in `THIRD_PARTY_NOTICES.md`
+  and `licenses/`.
+- Probe page `index.html#playback` (`src/ui/playback-page.tsx`), test streams
+  and the parser for the maintainer's own streams (`src/ui/playback-streams.ts`,
+  tested). How to use it: `docs/spikes/playback.md`.
+- `docs/spikes/playback.md`: procedure, public test streams, the empty
+  format × engine and feature matrices, codec table with the desktop baseline,
+  PC findings, and the open decisions (engine per format, audio delay, dual view).
+
+Acceptance criteria status: the document and the test streams exist; the
+matrix, the chosen engine per format and the two decisions wait for the TV
+results.
+
 ## Test results
 
-_Filled in by the PR: checks run, device test on the 55UR80._
+- PC: typecheck, lint, Vitest (23 files, 262 tests), `npm run package` pass.
+  `.ipk` 1.52 MB → 2.09 MB.
+- Headless desktop Chrome 158 on the built bundle from `file://` (DevTools
+  protocol, scratch script): 9/9 cases play: native MP4, native http → https
+  redirect, hls.js HLS VOD with track listing and an audio offset shift,
+  mpegts.js raw TS with an audio offset shift, dash.js two-audio VOD with track
+  switching, dash.js four-subtitle VOD with subtitle switching, dash.js live,
+  hls.js live, hls.js HLS with the second player on the same stream (hls.js
+  transmux worker from `file://`). Capabilities lists
+  all codecs and engines.
+- 55UR80 and webOS 4 emulator: **not run** (the spike itself).
+
+## Device test steps (55UR80)
+
+1. `npm run deploy`, then `ares-inspect -d lgtv com.ipvio.stream.webos --open`
+   and run `location.hash = '#playback'; location.reload()` in the console.
+2. Optional: save your own provider streams as shown in
+   `docs/spikes/playback.md` (Xtream `.ts` live, HLS live, catch-up, a DTS file).
+3. Press **Capabilities** and copy the lines into the codec table.
+4. For each row of the matrix, choose the engine, start the stream, and note
+   whether it plays, the "first playing" time, picture and sound quality, and
+   any error lines.
+5. On multi-track streams, press **Next audio** / **Next subs** and note whether
+   the track changes and whether subtitles are in sync.
+6. With an MSE engine playing, press **Audio +100 ms** several times and listen
+   whether lip sync moves after a few seconds; note whether the offset shown
+   under "SourceBuffers" stays.
+7. Zap with channel up/down ten times per engine; note the start times and the
+   JS heap before and after.
+8. Press **2nd player** with a stream playing; note whether both play.
+9. Repeat the key cases in the webOS 4 emulator (table in the spike document).
+10. Fill the "Chosen" column and the three decisions in `docs/spikes/playback.md`.

@@ -7,6 +7,7 @@ import { localStorageStore } from './platform/storage';
 import { initBack } from './ui/back';
 import { initFocus, setRtl } from './ui/focus';
 import { KeysPage } from './ui/keys-page';
+import { PlaybackPage } from './ui/playback-page';
 import { SecretsPage } from './ui/secrets-page';
 import { TokenPage } from './ui/tokens-page';
 import { applyTheme } from './ui/theme';
@@ -21,11 +22,12 @@ initFocus();
 const root = document.getElementById('app');
 // Dev-only pages, kept in the build so they can be checked on the TV: token
 // preview at index.html#tokens, key test at index.html#keys, secrets check at
-// index.html#secrets. They see Back as a plain key.
+// index.html#secrets, playback probe (T-012) at index.html#playback. They see Back as a plain key.
 const pages: Record<string, () => preact.JSX.Element> = {
   '#tokens': TokenPage,
   '#keys': KeysPage,
   '#secrets': SecretsPage,
+  '#playback': PlaybackPage,
 };
 const Page = pages[location.hash];
 if (root && Page) render(<Page />, root);

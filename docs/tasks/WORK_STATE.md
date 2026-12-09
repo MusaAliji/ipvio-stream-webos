@@ -1,6 +1,19 @@
 # Work state
 
-- **Current task:** T-010 App shell, screen routing and webOS lifecycle (#10), branch `feat/T-010-app-shell`, PR #98 into `dev`.
+- **Current task:** T-012 Spike: playback capability matrix on the 55UR80 (#12, `ready-for-human`), branch `feat/T-012-playback-probe`. The agent part: tools and document; the measurements are the maintainer's.
+- **Decision (maintainer, 2026-12-09):** hls.js 1.7.5, mpegts.js 1.8.2 and dashjs 5.3.0 added as pinned devDependencies for the spike (they ship in the `.ipk` as lazy chunks; licences in `THIRD_PARTY_NOTICES.md` and `licenses/`).
+- **Done:** dev probe `index.html#playback` (`src/ui/playback-page.tsx`): four engines, start/zap time from the key press, track lists and switching, SourceBuffers with an audio `timestampOffset` shift, frames (prefixed counters on Chromium 53), JS heap, second muted `<video>` on the same stream, Capabilities (`canPlayType` / `isTypeSupported`). Test streams and the parser for the maintainer's own streams (`dev_playback_streams` in localStorage, never committed) in `src/ui/playback-streams.ts` with a test. `docs/spikes/playback.md` (procedure, public streams, empty matrices, PC baseline and findings, open decisions). Task file, CHANGELOG, ARCHITECTURE.
+- **Review (two-axis, this session):** fixed: hls.js ran its transmuxer on the main thread (ESM build has no inline worker; now `workerPath` to the shipped `hls.worker.js`); zap time started after the previous engine was stopped; second player started a possibly unplayable next stream and could start twice; stale stats after a failed start or Stop; stream list re-read every render; names (`errorText`, `disposeVideo`, `TrackedBuffer`, `muted` flag). Doc: memory, offset-gap, first-run and coverage caveats, PARITY hardware audio check. Not changed: three similar `stop` closures (spike code); engines in `src/ui/` and as devDependencies until T-013.
+- **Test results:** PC: typecheck, lint, Vitest (23 files, 262 tests), `npm run package` pass; `.ipk` 1.52 → 2.09 MB. Headless Chrome 158 on the built bundle from `file://`: 9/9 engine cases play. 55UR80 and webOS 4 emulator: **not run**.
+- **Open problems:**
+  - dash.js 5.3.0's modern ESM build breaks when bundled (Babel object-rest helper + minifier: `t.indexOf is not a function`); the probe ships the prebuilt ES5 build unchanged as a script. T-013 must keep that or fix the build.
+  - Whether the engines and the hls.js worker run on Chromium 53 (webOS 4) is unverified; the emulator needs VirtualBox.
+  - No public stream for raw TS live, catch-up, DTS, AC-3/HEVC in TS or DASH, or a redirected HLS/TS playlist: provider streams needed.
+- **Next step:** maintainer runs the device test steps in the task file, fills `docs/spikes/playback.md` (matrix, chosen engines, audio delay, dual view, hardware audio), then ADR 0008 moves to accepted.
+
+## Previous task
+
+- **T-010 App shell, screen routing and webOS lifecycle (#10), branch `feat/T-010-app-shell`, merged into `dev` (PR #98).**
 - **Done:** `src/logic/nav-logic.ts` (screen priority of `MainActivity.kt`, detail trail, `back` per screen, `homeSignal`, `closePlayer`, `exitNow`), `src/logic/startup-logic.ts` (ported with `StartupLogicTest`), `src/ui/back.ts` (`useBack` = Compose `BackHandler`, key repeats ignored), `src/platform/lifecycle.ts` (`visibilitychange`, `webOSRelaunch`, `window.close()`, `location.reload()`), `src/data/general.ts` (`lang`, `confirm_exit`), `indexForSetting` (`Lang.index`), `setRtl`, `src/app/App.tsx` shell with the exit toast, `src/app/placeholder.tsx` dev stand-in screens. Docs: task file, CHANGELOG, ARCHITECTURE, note in T-014.
 - **Review (two-axis, this session):** fixed: Back key auto-repeat skipped the exit confirmation; quit-at-once vs confirm-exit decided in logic; `shortcut:` comments. Not changed: Back order (matches Compose), overlays only a documented slot, dev placeholder state changes by hand.
 - **Test results:** PC: typecheck, lint, Vitest (22 files, 258 tests), `npm run package` pass. Headless Chrome on the built bundle from `file://`: 13/13 (routing, Back walk, live player to Live TV, relaunch, exit toast and quit, held Back). 55UR80 and emulator: **not run**.
@@ -10,7 +23,7 @@
   - Whether `navigator.language` on webOS follows the TV menu language is unverified.
 - **Next step:** maintainer runs the device test steps (task file, PR #98) on the 55UR80 and reviews the PR.
 
-## Previous task
+## Earlier task
 
 - **T-009 Secrets at rest (#9), branch `feat/T-009-secrets`, merged into `dev` (PR #97).**
 - **Done:** `src/data/secrets.ts` ports `Secrets.kt`: `createSecrets(subtle, keyStore)` with async `encrypt`/`decrypt` (`v1:<iv>:<ct>`, AES-256-GCM, same token format as Android) and `plainFallback`; the app instance `secrets` keeps the non-extractable key `ipvio_secrets_v1` in its own IndexedDB database `ipvio_secrets`. A key that cannot be saved counts as no key and is retried next call. Tests in `src/data/secrets.test.ts` (7). Dev check page `index.html#secrets` (`src/ui/secrets-page.tsx`). Cross-references: T-019 (wire `lists_enc`/`pending_enc`/`lists_enc_unreadable`), T-054 (plain-text hint on the Playlists page).
@@ -21,7 +34,7 @@
   - Verified on the 55UR80 (webOS 23). Unverified on webOS 4: `crypto.subtle` on `file://` and storing a `CryptoKey` in IndexedDB on Chromium 53; the emulator needs VirtualBox. If the key cannot be stored, the app stays on plain text (`plainFallback`), nothing is lost.
 - **Next step:** the webOS 4 emulator test (task file step 4) once VirtualBox and the emulator are installed.
 
-## Earlier task
+## Older task
 
 - **T-006 Spatial navigation and remote keys (#6), branch `feat/T-006-spatial-nav-keys`, merged into `dev` (PR #96).**
 - **Decision:** the maintainer approved (2026-12-09) `@noriginmedia/norigin-spatial-navigation-core` 4.2.1 (MIT, pulls `lodash-es`) plus an own Preact hook; no React package, no `preact/compat` alias, no build config change.
@@ -36,7 +49,7 @@
   - `THIRD_PARTY_NOTICES.md` does not list Preact (MIT, bundled since T-001).
 - **Next step:** maintainer runs the device test steps in the task file and reviews the PR.
 
-## Older task
+## Oldest task
 
 - **T-005 Design tokens, scaling and fonts (#5),** branch `feat/T-005-design-tokens`, merged into `dev` (PR #93).
 - **Done:** the Android design system is ported to `src/ui/`: `color.ts` (ARGB helpers, Oklab `lerp` like Compose, `toCss`), `theme-math.ts` (`ThemeMath.kt`), `scale.ts` (`DesignK.kt` plus the `General.kt` "Adjust screen" inset), `look.ts` (`Look.kt`), `tokens.ts` (`Ui.kt` `Tok`/`DS`, `PlayerTheme.kt` `PT`), `fonts.ts` + `fonts.css` (Outfit/Inter, `tnum` class), `brand.tsx` (`Brand.kt`), `theme.ts` (CSS variables on `:root`), `tokens-page.tsx` (dev preview at `index.html#tokens`). Licences ship in the `.ipk` (`scripts/package.mjs`). ADR 0009 accepted by the maintainer.
@@ -47,12 +60,3 @@
   - The contrast and accent-derivation tests use values computed from the formula, not from running the Kotlin code.
   - `lerp` skips Compose's Float16 packing of the Oklab values (a channel can differ by 1 at a rounding edge); marked `shortcut:` in `color.ts`.
   - From T-001: TypeScript stays on 6.0 for typescript-eslint; Prettier ignores Markdown.
-
-## Oldest task
-
-- **T-007 i18n: Dict*.kt → JSON converter and I18nCore port (#7),** branch `feat/T-007-i18n`, merged into `dev` (PR #94). Review fixes applied; lint, typecheck, Vitest (151 tests after merging `dev`) and build green on the PC. The Arabic layout criterion stays open until the app shell exists.
-- **Done (T-007):** `scripts/dict-to-json/` (`dict-convert.ts` rules + `convert.mjs` CLI), `src/i18n/` (`codes.ts`, `i18n-core.ts`, `direction.ts`, `index.ts`), 11 generated `src/i18n/*.json` (2060 rows each, German is the key, no `de.json`). Ported tests: `i18n-core.test.ts`, `dict-convert.test.ts`, `direction.test.ts`. Output verified reproducible byte-for-byte from a clean Android `f4a0360` checkout via plain `node scripts/dict-to-json/convert.mjs <android-stream-dir>`.
-  - Fixed issues left in the earlier draft of these files: a `PLACEHOLDER` global-regex `lastIndex` bug that made every placeholder pattern fail to match (reset `lastIndex` in `compilePattern`); `replaceAll` (ES2021) → `.replace(/\\n/g, …)` for the ES2020 lib; `.ts` extension on the `codes` import so plain `node` runs the converter as its docstring says; unused imports/type; `noUncheckedIndexedAccess` assertions in the converter test.
-  - Review fixes (PR #94): `[\s\S]` replaces the regex `s` flag (Chromium 53); Android's per-language memo ported; dropped Android raw-row tests ported as `checkBlocks`, run by `convert.mjs`; converter uses language codes instead of bare indices; `codes.ts` imported directly (no re-exports, `src/` no longer imports `scripts/`); ADR 0005 cited for German-as-key; doc comments fixed in `direction.ts` and `index.ts`; `ARCHITECTURE.md` updated.
-- **Changed files (T-007):** `scripts/dict-to-json/{dict-convert.ts,dict-convert.test.ts,convert.mjs}`, `src/i18n/{codes.ts,i18n-core.ts,i18n-core.test.ts,direction.ts,direction.test.ts,index.ts,*.json}`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/tasks/T-007-i18n.md`, `docs/tasks/WORK_STATE.md`.
-- **Open (T-007):** no UI consumes the dictionaries yet — wiring `translate`/`setLanguage` (and a `tr` shorthand) into settings and screens (Android `Lang.index`/`Lang.tr`) is a later task; no 55UR80 device test for this task. No `docs/PARITY.md` entry: lookup, fallbacks, placeholders and RTL all match Android (the missing-key `console.warn` is an addition, not a degradation).

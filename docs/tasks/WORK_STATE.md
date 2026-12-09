@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`.
+- **Current task:** T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`, PR #104 into `dev`.
 - **Decisions (maintainer, 2026-12-10):** plan approved as proposed: service in plain ES5 (LG: Node v0.12.2 on webOS 4.x), `lunaCall` over `PalmServiceBridge` (no webOSTV.js dependency), dev page `#service`, `ares-package dist service`, ESLint parses `service/**/*.js` as ES5. Agent may install on the 55UR80.
 - **Done:** `service/` (`services.json`, `package.json`, `service.js` with `ping`/`version`), `src/platform/luna.ts` (+ test), `src/ui/service-page.tsx`, `scripts/service.test.ts`, `scripts/package.mjs`, `eslint.config.js`, `src/main.tsx`. Docs: task file, CHANGELOG, ARCHITECTURE (Node table, lifetime).
 - **Review (two-axis, this session):** fixed: stale Node pointers (ARCHITECTURE, ADR 0003), `shortcut:` for the missing `lunaCall` timeout, Node 0.12 built-ins in the notes, test regex, names. Not changed: details in the task file. Criterion 2 reading (service lives per call, 5 s idle) needs the maintainer's confirmation.

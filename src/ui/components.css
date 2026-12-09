@@ -523,7 +523,8 @@
   top: 0;
   left: 0;
   right: 0;
-  transition: transform 180ms ease-out;
+  /* Android SmoothSpec: tween(280, FastOutSlowInEasing) */
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .vgrid__cell {
@@ -849,12 +850,21 @@
   font-weight: 700;
 }
 
+/* Android Row(spacedBy(8.dp)), top-aligned */
+.preview__cards {
+  display: flex;
+  align-items: flex-start;
+}
+
+.preview__cards > * + * {
+  margin-left: calc(8 * var(--dp));
+}
+
 .preview__hot {
   position: relative;
   box-sizing: border-box;
   width: calc(66 * var(--dp));
   height: calc(92 * var(--dp));
-  margin-right: calc(2 * var(--dp));
   overflow: hidden;
   border: calc(2 * var(--dp)) solid;
   border-radius: calc(8 * var(--dp));

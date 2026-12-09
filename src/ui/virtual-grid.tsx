@@ -38,14 +38,19 @@ export interface VirtualGridProps {
   /** Draws the item at `index`; `focused` for the focused one. */
   render: (index: number, focused: boolean) => VNode;
   onOk: (index: number) => void;
-  onLongOk?: (index: number) => void;
-  onMenu?: (index: number) => void;
+  /** `card` is the focused cell's element, to anchor a card menu below it. */
+  onLongOk?: (index: number, card: HTMLElement | null) => void;
+  onMenu?: (index: number, card: HTMLElement | null) => void;
   focusKey?: string;
+  /** Space in CSS px kept inside the clipping edge, so an enlarged focused card is not cut (Android `contentPadding`). */
+  pad?: number;
   /** Lines kept beyond the viewport on each side. */
   overscan?: number;
   class?: string;
 }
 
+/** Android `SmoothSpec`: a grid scrolls 90 px further than the focused row, so the next one peeks in. */
+const PEEK = 90;
 const ARROWS = ['up', 'down', 'left', 'right'];
 const isArrow = (d: string): d is Arrow => ARROWS.indexOf(d) >= 0;
 
@@ -54,6 +59,7 @@ export function VirtualGrid(p: VirtualGridProps) {
   // Lines along the scroll axis: grid rows, or the cards of a row.
   const lines = p.row ? p.count : Math.ceil(p.count / cols);
   const lineSize = p.row ? p.cellWidth : p.cellHeight;
+  const pad = p.pad ?? 0;
   const [index, setIndex] = useState(0);
   const [scroll, setScroll] = useState(0);
   const [viewport, setViewport] = useState(0);
@@ -66,17 +72,19 @@ export function VirtualGrid(p: VirtualGridProps) {
     const line = p.row ? next : Math.floor(next / cols);
     const s = p.row
       ? centerScroll(viewport, lineSize, lines, line)
-      : revealScroll(now.current.scroll, viewport, lineSize, lines, line);
+      : revealScroll(now.current.scroll, viewport, lineSize, lines, line, PEEK);
     now.current = { index: next, scroll: s };
     setIndex(next);
     setScroll(s);
   };
 
+  const card = () =>
+    ref.current?.querySelector<HTMLElement>(`[data-i="${now.current.index}"]`) ?? null;
   const { ref, focused } = useFocusable<HTMLDivElement>({
     focusKey: p.focusKey,
     onOk: () => p.onOk(now.current.index),
-    onLongOk: p.onLongOk && (() => p.onLongOk!(now.current.index)),
-    onMenu: p.onMenu && (() => p.onMenu!(now.current.index)),
+    onLongOk: p.onLongOk && (() => p.onLongOk!(now.current.index, card())),
+    onMenu: p.onMenu && (() => p.onMenu!(now.current.index, card())),
     onArrow: (d) => {
       if (!isArrow(d) || p.count === 0) return true;
       // In Arabic the first card is on the right, so Left goes forward.
@@ -88,10 +96,16 @@ export function VirtualGrid(p: VirtualGridProps) {
     },
   });
 
+  // Measured after every render, so a display-size change or a late layout is followed.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el) setViewport(p.row ? el.clientWidth : el.clientHeight);
-  }, [p.row]);
+    const size = el ? (p.row ? el.clientWidth : el.clientHeight) - 2 * pad : 0;
+    if (size !== viewport) setViewport(size);
+  });
+  // A shorter list (a filter) or a new size: keep the focused item and the scroll inside the list.
+  useLayoutEffect(() => {
+    if (p.count > 0) go(Math.min(now.current.index, p.count - 1));
+  }, [p.count, viewport]);
 
   const range = visibleRange(scroll, viewport || lineSize, lineSize, lines, p.overscan ?? 2);
   const cells: VNode[] = [];
@@ -104,6 +118,7 @@ export function VirtualGrid(p: VirtualGridProps) {
       cells.push(
         <div
           key={i}
+          data-i={i}
           class="vgrid__cell"
           style={{ transform: `translate(${rtl ? -x : x}px, ${y}px)`, [rtl ? 'right' : 'left']: 0 }}
           // Pointer: a card under a moving pointer becomes the focused one; the grid's own
@@ -123,7 +138,7 @@ export function VirtualGrid(p: VirtualGridProps) {
   const shift = p.row ? `translate(${rtl ? scroll : -scroll}px, 0)` : `translate(0, ${-scroll}px)`;
   return (
     <div ref={ref} class={`vgrid ${p.class ?? ''}`}>
-      <div class="vgrid__content" style={{ transform: shift }}>
+      <div class="vgrid__content" style={{ transform: shift, top: pad, left: pad, right: pad }}>
         {cells}
       </div>
     </div>

@@ -27,7 +27,7 @@ import { DesignPreviewPanel } from './design-preview';
 import { setFocus } from './focus';
 import { AICONS, AppIcon, FICONS, FilterIcon, PICONS, PlayerIcon } from './icons';
 import { LoadingOverlay } from './loading-overlay';
-import { Dialog, DropdownPill, ToastHost, showToast, type MenuAction } from './overlays';
+import { CardMenu, Dialog, DropdownPill, ToastHost, showToast, type MenuAction } from './overlays';
 import { VirtualGrid } from './virtual-grid';
 import './gallery-page.css';
 
@@ -74,6 +74,7 @@ export function GalleryPage() {
   const [dialog, setDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [bytes, setBytes] = useState(0);
+  const [gridMenu, setGridMenu] = useState<HTMLElement | null>(null);
   useEffect(() => setFocus('g-first'), []);
 
   return (
@@ -215,6 +216,7 @@ export function GalleryPage() {
         cellWidth={300}
         cellHeight={320}
         class="gallery__row"
+        pad={24}
         render={(i, f) => (
           <div style={{ width: 280 }}>
             <LiveCardView
@@ -233,15 +235,18 @@ export function GalleryPage() {
         cellWidth={CARD_W + 30}
         cellHeight={380}
         class="gallery__grid"
+        pad={24}
         render={(i, f) => (
           <div style={{ width: CARD_W }}>
             <PosterCardView data={demoPoster(i)} focused={f} />
           </div>
         )}
         onOk={(i) => showToast(`Title ${i + 1}`)}
-        onMenu={(i) => showToast(`Menu ${i + 1}`)}
+        onLongOk={(_, card) => setGridMenu(card)}
+        onMenu={(_, card) => setGridMenu(card)}
       />
 
+      {gridMenu && <CardMenu actions={MENU} anchor={gridMenu} onClose={() => setGridMenu(null)} />}
       {dialog && (
         <Dialog
           title="Alle Einstellungen zurücksetzen?"

@@ -74,7 +74,7 @@ export function ArtPlaceholder({
   );
 }
 
-/** Network artwork; hidden when it fails, so the placeholder below shows (Android `ArtImage`). */
+/** Network artwork; hidden when it fails, so the placeholder below shows (Android `ArtImage`). Key it by `src`: a reused cell must not keep a failed image hidden. */
 function Art({ src, fit }: { src: string; fit: 'cover' | 'contain' }) {
   return (
     <img
@@ -122,7 +122,7 @@ export function PosterCardView({ data: d, focused }: { data: PosterCardData; foc
         {!(live && d.image) && <ArtPlaceholder title={d.title} kind={d.kind} />}
         {d.image && (
           <div class="fill" style={live ? { padding: dp(20) } : undefined}>
-            <Art src={d.image} fit={live ? 'contain' : 'cover'} />
+            <Art key={d.image} src={d.image} fit={live ? 'contain' : 'cover'} />
           </div>
         )}
         <span class="corner corner--ts">
@@ -184,7 +184,7 @@ export function LiveCardView({ data: d, focused }: { data: LiveCardData; focused
       >
         {d.logo ? (
           <div class="fill" style={{ padding: dp(20) }}>
-            <Art src={d.logo} fit="contain" />
+            <Art key={d.logo} src={d.logo} fit="contain" />
           </div>
         ) : (
           <span class="live-card__initials">{d.title.slice(0, 2).toUpperCase()}</span>

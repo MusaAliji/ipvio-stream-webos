@@ -56,6 +56,8 @@ export function LoadingOverlay(p: LoadingOverlayProps) {
   const { ref, focusKey } = useFocusable<HTMLDivElement>({
     focusKey: 'loading',
     onArrow: () => false,
+    // The slow hint's buttons sit inside; arrows from them must not reach the screen behind either.
+    isFocusBoundary: true,
   });
   useFocusTrap(focusKey);
   useBack(() => {
@@ -80,47 +82,51 @@ export function LoadingOverlay(p: LoadingOverlayProps) {
   const muted = 'rgba(160, 166, 184, 0.8)';
 
   return (
-    <div ref={ref} class="loading" style={{ background: vignette }}>
-      <div class={moving ? 'loading__col loading__col--enter' : 'loading__col'}>
-        <BrandMark class={moving ? 'loading__mark loading__mark--breathe' : 'loading__mark'} />
-        <p class="loading__title">{tr('Playlist wird geladen')}</p>
-        <p class="loading__phase">{tr(p.phase)}</p>
-        <div class="loading__bar">
-          {known ? (
-            <span class="loading__fill" style={{ width: `${frac * 100}%` }} />
-          ) : (
-            <span class={moving ? 'loading__streak loading__streak--moving' : 'loading__streak'} />
-          )}
-        </div>
-        <div class="loading__nums" style={{ color: muted }}>
-          <span>{p.bytesRead > 0 ? mb(p.bytesRead) : ''}</span>
-          <span>{known ? `${Math.floor(frac * 100)} %` : ''}</span>
-        </div>
-        {p.quote && (
-          <div class="loading__quote">
-            <p class="loading__quote-text">“{p.quote[0]}”</p>
-            {p.quote[1] && (
-              <p class="loading__quote-author" style={{ color: muted }}>
-                — {p.quote[1]}
-              </p>
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} class="loading" style={{ background: vignette }}>
+        <div class={moving ? 'loading__col loading__col--enter' : 'loading__col'}>
+          <BrandMark class={moving ? 'loading__mark loading__mark--breathe' : 'loading__mark'} />
+          <p class="loading__title">{tr('Playlist wird geladen')}</p>
+          <p class="loading__phase">{tr(p.phase)}</p>
+          <div class="loading__bar">
+            {known ? (
+              <span class="loading__fill" style={{ width: `${frac * 100}%` }} />
+            ) : (
+              <span
+                class={moving ? 'loading__streak loading__streak--moving' : 'loading__streak'}
+              />
             )}
           </div>
-        )}
-        {p.askRequested && (
-          <p class="loading__ask">
-            {tr('Die Sprachauswahl erscheint, sobald der Download fertig ist.')}
-          </p>
-        )}
-        {p.slowHint && <SlowHint onChoose={p.onChooseLanguages} onClose={p.onCloseHint} />}
-        <p class={hint ? 'loading__foot loading__foot--hint' : 'loading__foot'}>
-          {tr(
-            hint
-              ? 'Noch einmal Zurück drücken zum Abbrechen'
-              : 'Deine Angaben sind gespeichert – bei einer Unterbrechung geht es beim nächsten Start weiter.',
+          <div class="loading__nums" style={{ color: muted }}>
+            <span>{p.bytesRead > 0 ? mb(p.bytesRead) : ''}</span>
+            <span>{known ? `${Math.floor(frac * 100)} %` : ''}</span>
+          </div>
+          {p.quote && (
+            <div class="loading__quote">
+              <p class="loading__quote-text">“{p.quote[0]}”</p>
+              {p.quote[1] && (
+                <p class="loading__quote-author" style={{ color: muted }}>
+                  — {p.quote[1]}
+                </p>
+              )}
+            </div>
           )}
-        </p>
+          {p.askRequested && (
+            <p class="loading__ask">
+              {tr('Die Sprachauswahl erscheint, sobald der Download fertig ist.')}
+            </p>
+          )}
+          {p.slowHint && <SlowHint onChoose={p.onChooseLanguages} onClose={p.onCloseHint} />}
+          <p class={hint ? 'loading__foot loading__foot--hint' : 'loading__foot'}>
+            {tr(
+              hint
+                ? 'Noch einmal Zurück drücken zum Abbrechen'
+                : 'Deine Angaben sind gespeichert – bei einer Unterbrechung geht es beim nächsten Start weiter.',
+            )}
+          </p>
+        </div>
       </div>
-    </div>
+    </FocusContext.Provider>
   );
 }
 

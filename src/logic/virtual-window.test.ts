@@ -31,6 +31,15 @@ describe('revealScroll', () => {
   it('scrolls up only until the line is at the top edge', () => {
     expect(revealScroll(420, 350, 100, 1000, 2)).toBe(200);
   });
+
+  it('leaves a peek of the next line, like Android SmoothSpec (90 px)', () => {
+    // line 8 ends at 900: 900 - 350 + 90 = 640
+    expect(revealScroll(420, 350, 100, 1000, 8, 90)).toBe(640);
+    // line 2 starts at 200: 200 - 90 = 110
+    expect(revealScroll(420, 350, 100, 1000, 2, 90)).toBe(110);
+    // never past the start
+    expect(revealScroll(420, 350, 100, 1000, 0, 90)).toBe(0);
+  });
 });
 
 describe('centerScroll', () => {

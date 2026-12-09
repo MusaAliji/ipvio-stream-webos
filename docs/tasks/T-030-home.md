@@ -13,6 +13,10 @@ Port Home: rotating billboard, home block builder, rows (Continue watching, Top 
 - [ ] Matches Android screenshots with the same playlist.
 - [ ] Billboard rotation timing equals Android.
 
+## Notes from T-011
+
+- Port the shared `Visuals.kt` pieces T-011 did not need: `EmptyState` (icon, title, text, optional action for an empty or failed area) and `screenEnter` (screen fade-in by motion level), into `src/ui/`. Cards, rows and grids are in `src/ui/cards.tsx` and `src/ui/virtual-grid.tsx` (`VirtualGrid`, `pad` for Android `contentPadding`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`HomeScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/HomeScreen.kt)

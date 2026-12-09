@@ -30,7 +30,7 @@ export function DesignPreviewPanel({
       <div class="preview__head">
         <AppIcon icon="Eye" color={probe ? c(p.high) : argb(Muted)} size={16} />
         <span>{tr(probe ? 'Vorschau' : 'Aktuelles Design')}</span>
-        {probe?.label && <span style={{ color: c(p.high) }}>{probe.label}</span>}
+        {probe?.label && <span style={{ color: c(p.high) }}>{tr(probe.label)}</span>}
       </div>
       <div class="preview__screen" style={{ background: c(p.bg) }}>
         <div
@@ -51,7 +51,7 @@ export function DesignPreviewPanel({
               {tr('4K')}
             </span>
           </div>
-          <div class="preview__line">
+          <div class="preview__cards">
             <span
               class={breathe}
               style={{

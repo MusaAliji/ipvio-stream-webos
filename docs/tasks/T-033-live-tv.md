@@ -13,6 +13,10 @@ Port the Live TV tab: categories, channel list, now and next, bundles, quality g
 - [ ] Matches Android screenshots.
 - [ ] Ported tests pass.
 
+## Notes from T-011
+
+- `LiveCard` (`src/ui/cards.tsx`) does not toggle the favourite by itself: pass `onLong={() => toggleFav(id)}` (Android `favKeys { … Library.toggleFav }`), or the row's own action ("Recently watched": remove). `ChannelMenu` is `CardMenu` from `src/ui/overlays.tsx` with the channel's actions.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`LiveTab.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/LiveTab.kt)

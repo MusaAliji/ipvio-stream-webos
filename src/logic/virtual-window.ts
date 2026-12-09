@@ -30,8 +30,8 @@ function maxScroll(viewport: number, lineSize: number, count: number): number {
 }
 
 /**
- * Grid: the smallest scroll that shows line `index` whole (Compose
- * bring-into-view of `LazyColumn`); unchanged when it is in view.
+ * Grid: the smallest scroll that shows line `index` whole, plus `peek` px of
+ * the next line (Android `SmoothSpec`, 90 px); unchanged when it is in view.
  */
 export function revealScroll(
   scroll: number,
@@ -39,11 +39,12 @@ export function revealScroll(
   lineSize: number,
   count: number,
   index: number,
+  peek = 0,
 ): number {
   const top = index * lineSize;
   let next = scroll;
-  if (top < scroll) next = top;
-  else if (top + lineSize > scroll + viewport) next = top + lineSize - viewport;
+  if (top < scroll) next = top - peek;
+  else if (top + lineSize > scroll + viewport) next = top + lineSize - viewport + peek;
   return Math.min(Math.max(0, next), maxScroll(viewport, lineSize, count));
 }
 

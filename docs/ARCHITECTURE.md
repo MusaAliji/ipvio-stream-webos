@@ -73,13 +73,13 @@ The rules are checked in review for now; there is no lint rule that enforces the
 | Path | Layer | Contents | Status |
 |---|---|---|---|
 | `index.html` | – | Page with the `#app` root, viewport 1920x1080 | built (T-001) |
-| `src/main.tsx` | UI | Entry: applies the theme's CSS variables, renders `App` (or the token preview at `#tokens`) into `#app`, loads the global and font CSS | built (T-001, T-005) |
+| `src/main.tsx` | UI | Entry: applies the theme's CSS variables, starts spatial navigation (`initFocus`), renders `App` (or the dev pages: token preview at `#tokens`, key test at `#keys`) into `#app`, loads the global and font CSS | built (T-001, T-005, T-006) |
 | `src/app/` | UI | `App.tsx` (placeholder hello screen: logo, title, version from `appinfo.json`), `global.css` | built (T-001); the shell and screen routing replace the hello screen in T-010 |
-| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | design tokens, scale, fonts and brand mark built (T-005); the rest planned (T-006, T-011, then per screen) |
-| `src/logic/` | Logic | Ports of the Android `*Logic.kt` files with their tests | planned (first ports in T-007) |
+| `src/ui/` | UI | Design tokens and fonts, focus and keys, components and icons, screens | design tokens, scale, fonts and brand mark built (T-005); focus and keys built (T-006): `focus.ts` (Preact `useFocusable` on Norigin core, OK on release, long OK, Menu key, pointer hover and press), key test page `keys-page.tsx`; the rest planned (T-011, then per screen) |
+| `src/logic/` | Logic | Ports of the Android `*Logic.kt` files with their tests | started (T-006): `long-ok.ts` (`Keys.kt` long OK) |
 | `src/data/` | Data and player | Preferences mirror, IndexedDB, Java `String.hashCode()`, secrets, playlist store, source types, TV guide, metadata | started (T-008): preferences mirror, Java `String.hashCode()`, item ids, profile scoping; secrets, playlist store, source types, TV guide, metadata planned (T-009, T-019 onwards) |
 | `src/player/` | Data and player | `PlayerEngine` interface, native and JavaScript engines | planned (T-013, after the spike T-012) |
-| `src/platform/` | Platform adapters | Luna bus, keys, toast, lifecycle, JS service client | started (T-008): storage adapters (`localStorage`, IndexedDB); Luna bus, keys, toast, lifecycle, JS service client planned (T-006, T-010, T-016) |
+| `src/platform/` | Platform adapters | Luna bus, keys, toast, lifecycle, JS service client | started (T-008): storage adapters (`localStorage`, IndexedDB); remote key codes `keys.ts` (T-006); Luna bus, toast, lifecycle, JS service client planned (T-010, T-016) |
 | `src/i18n/` | – | Dictionaries generated from the Android `Dict*.kt` files; never edited by hand ([ADR 0005](adr/0005-dictionaries-generated-from-android.md)); `i18n-core.ts` translates (pure), `direction.ts` sets `dir`/`lang`, `index.ts` loads a language on demand | built (T-007) |
 | `service/` | JS service | `services.json`, `package.json`, service methods | planned (T-016) |
 | `public/` | – | Copied unchanged into `dist/`: `appinfo.json`, `icon.png` (80x80), `largeIcon.png` (130x130), `splash.png` (1920x1080) | built (T-001) |

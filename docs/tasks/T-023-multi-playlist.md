@@ -72,7 +72,7 @@ Medium.
   - Step 3 passes: key 4 sets B to "Live TV only" (B: 10,000 live, 0 movies, 0 series, nothing hidden in "All") and then "Movies & Series only" (B: 0 live), without a request.
   - Step 4 passes: with the Xtream login as a third shown playlist, 54,050 titles, 9,500 duplicate movies hidden; key 5 loads "Serie 0" with one `get_series_info` request, 3 seasons and 24 episodes in about 1 s; the second key 5 uses the kept copy (0 ms, no request). JS heap with three lists after GC: 26.1 MB (DevTools `Runtime.getHeapUsage`; the page's own reading is frozen at 9.5 MB).
   - TV state: `dev_m3u_url` restored, the three test playlists, their caches, `ipvio_plmode` and `dev_m3u_url2` removed; `xt_host_health` now also lists the PC's test server.
-- The review fixes (nested episode lists, a comment, a test) came after the device run; the TV was not run again.
+- The review fixes came after this run. Rerun on the final build (commit 569ed2f, 2026-12-12), same server, with season 1 of every series answer sent half nested one level deeper: steps 1–5 pass. Step 1: 50,750 titles, 7,500 hidden, 9.4 s (B from its cache). Step 2: both from the cache, then both downloaded. Step 3: Live TV only / Movies & Series only / back to all, no request. Step 4–5: 54,050 titles with the Xtream login; "Serie 0" has 3 seasons and 24 episodes (the 4 nested ones included) after one request in 0.9 s, the second open 0 ms without a request; 22.8 MB JS heap after GC. TV state cleaned up as above.
 - Emulator: **not run**.
 
 ## Device test steps (55UR80)

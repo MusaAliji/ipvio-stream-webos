@@ -15,6 +15,8 @@ Status values: **removed** (not on webOS), **replaced** (same need, different me
 | Reminders | `Live.kt`, `ReminderReceiver` | replaced | In-app reminder card plus a webOS toast. Nothing fires while the app is closed (no AlarmManager). | T-040 |
 | Background playlist refresh | `Updater.kt` (WorkManager) | replaced | Refresh on app start and while the app is open. | T-025 |
 | Voice search | `VoiceSearch.kt` | replaced | The system keyboard's microphone instead of SpeechRecognizer. | T-036 |
+| TLS fallback during playback | `LiveTimeshift.kt` (`TapAwareDataSource`), `PlayerNet.kt`, `PlayerScreen.kt` | partial | The engines load through the browser, which does not name a certificate mismatch: a stream of a host the user agreed to opens over http, but a mismatch during playback asks nothing, shows the general error text instead of the certificate text, and absolute https segment addresses stay https. App requests (playlist, logins) work as on Android. | T-018 |
+| TLS consent dialog focus | `TlsConsentDialog.kt` | replaced | Android focuses no button on open; the webOS focus system always focuses one, so Cancel gets it and a stray OK never drops encryption. | T-018 |
 | Frame-rate matching | `PlayerScreen.kt` | replaced | Left to the TV's own picture settings. | – |
 | FFmpeg software audio decoder | `SoftAudio.kt` | replaced | The TV decodes AC3 / E-AC3 / DTS in hardware (verified in T-012). | T-012 |
 | Audio delay | `PlayerSync.kt` | partial | Works for streams played through MSE (hls.js, mpegts.js) via the audio buffer `timestampOffset`; natively played streams show a hint to the TV's AV sync setting. | T-045 |

@@ -1,6 +1,18 @@
 # Work state
 
-- **Current task:** T-017 HTTP layer: browser first, service fallback (#17), branch `feat/T-017-http-layer`, PR #105 into `dev`.
+- **Current task:** T-018 TLS fallback with consent dialog (#18), branch `feat/T-018-tls-fallback` (not pushed, no PR yet).
+- **Decisions (maintainer, 2026-12-12):** trigger is a hostname mismatch only, recognised from Node's error text through the JS service (the planned "any failed https" PARITY row dropped); playback partial (agreed hosts play over http, a mismatch during playback is not detected; PARITY row); dialog focuses Cancel first (PARITY row); test seams: logic and `tls-fallback.ts` with a mocked `httpStream`.
+- **Done:** `src/logic/tls-fallback-logic.ts` (+ ported test), `src/data/tls-fallback.ts` (+ test: `ipvio_tls`, `providerStream`, `playUrl`, pending host), `src/ui/tls-consent-dialog.tsx` in `App`, `initTls` in `main.tsx`, player loads `playUrl`, `#http` keys 1/0. Docs: task file, CHANGELOG, PARITY (one row dropped, two added), ARCHITECTURE, notes in T-019, T-021, T-061, T-078.
+- **Review (two-axis, this session):** fixed: dialog missed a host queued before it mounted, dev page used `localStorage` directly, CSS, a name. Player gap decided by the maintainer.
+- **Test results:** PC: typecheck, lint, Vitest (44 files, 440 tests), `npm run package` pass. One unexplained single test failure in one full run (9 reruns clean). 55UR80 and emulator: **not run**.
+- **Open problems:**
+  - Node 0.12's mismatch wording on webOS 4 is not measured (T-082).
+  - No provider caller yet; T-019 is the first.
+- **Next step:** maintainer runs the device steps in the task file, then push and PR into `dev`.
+
+## Previous task
+
+- **T-017 HTTP layer: browser first, service fallback (#17), branch `feat/T-017-http-layer`, merged into `dev` (PR #105).**
 - **Decisions (maintainer, 2026-12-12):** plan approved as proposed (PlaylistUaLogic port, `src/platform/http.ts` browser first with the service for User-Agent/Referer/Cookie or a failed `fetch`, service `http` with base64 chunks and an acknowledgement window of 8, dev page `#http`); test seams agreed; `@types/node` 24.19.5 added as a dev dependency for the service test; the agent may install on the 55UR80.
 - **Done:** `src/logic/playlist-ua-logic.ts` (+ ported test), `src/data/playlist-ua.ts` (+ test), `src/platform/http.ts` (+ test), `src/platform/luna.ts` (`lunaSubscribe`, `serviceSubscribe`, `hasLuna`, 30 s call timeout), `service/http.js` (+ `scripts/service-http.test.ts`), `service/service.js` (`http`, `httpAck`), `services.json`, `src/ui/http-page.tsx` at `#http`, `src/main.tsx`. Docs: task file (decisions, review, results, device steps), CHANGELOG, ARCHITECTURE (HTTP layer in section 6), notes in T-019, T-061, T-069, T-073. Lockfile: only `@types/node` and `undici-types` added (npm on Windows dropped the optional `esbuild` entry again; restored).
 - **Review (two-axis, this session):** fixed: service address check, OkHttp gzip and redirect header rules, Set-Cookie joined, two error-path leaks in `http.ts`, small clean-ups. Not changed: a CORS-blocked POST is sent again by the fallback (`shortcut:`), one idle timeout (`shortcut:`); details in the task file.
@@ -8,9 +20,8 @@
 - **Open problems:**
   - webOS 25 applies no CORS to the packaged app, so the CORS criterion is only partly verified (fallback forced by a failing `fetch`); webOS 4 / Chromium 53 (streams, `Headers.forEach`, no `AbortController`) and Node v0.12.2 are untested (T-082).
   - Whether other apps can call the service commands on the Luna bus is unverified.
-- **Next step:** maintainer reviews PR #105.
 
-## Previous task
+## Task before T-017
 
 - **T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`, merged into `dev` (PR #104).**
 - **Decisions (maintainer, 2026-12-10):** plan approved as proposed: service in plain ES5 (LG: Node v0.12.2 on webOS 4.x), `lunaCall` over `PalmServiceBridge` (no webOSTV.js dependency), dev page `#service`, `ares-package dist service`, ESLint parses `service/**/*.js` as ES5. Agent may install on the 55UR80.

@@ -7,6 +7,7 @@ import {
   dismissPending,
   initTls,
   onPendingAsk,
+  playUrl,
   providerStream,
 } from './tls-fallback';
 
@@ -66,6 +67,8 @@ describe('TLS fallback', () => {
     const h = await providerStream({ url: 'https://p.example:443/b?x=1' }, sink).done;
     expect(h.url).toBe('http://p.example/b?x=1');
     expect(urls()).toEqual(['https://p.example/a', 'http://p.example/b?x=1']);
+    expect(playUrl('https://p.example/live/1.ts')).toBe('http://p.example/live/1.ts');
+    expect(playUrl('https://other.example/live/1.ts')).toBe('https://other.example/live/1.ts');
   });
 
   it('reads hosts stored in the Android format', async () => {
@@ -92,6 +95,14 @@ describe('TLS fallback', () => {
     answer(() => MISMATCH);
     await expect(providerStream({ url: 'http://p.example/' }, sink).done).rejects.toBe(MISMATCH);
     expect(asked).toEqual([]);
+  });
+
+  it('a dialog mounted later still sees the host waiting for an answer', async () => {
+    onPendingAsk(null);
+    answer(failHttps);
+    await providerStream({ url: 'https://p.example/' }, sink).done.catch(() => {});
+    onPendingAsk((h) => asked.push(h));
+    expect(asked).toEqual(['p.example']);
   });
 
   it('recognises the Node 0.12 wording', async () => {

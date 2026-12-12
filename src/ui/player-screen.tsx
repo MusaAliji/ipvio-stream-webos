@@ -7,6 +7,7 @@ import { onVisibility } from '../platform/lifecycle';
 import { KEY } from '../platform/keys';
 import { RetryLogic } from '../logic/retry-logic';
 import { createPlayer, type Player, type PlayerState } from '../player/player';
+import { playUrl } from '../data/tls-fallback';
 import { saveProgress } from '../data/watch';
 import type { KeyValueStore } from '../platform/storage';
 import { useBack } from './back';
@@ -131,7 +132,7 @@ export function PlayerScreen({
         setMsg([playbackErrorText(e.code, e.status, req.live), 'Zurück mit der Zurück-Taste.']),
     });
     player.current = p;
-    void p.load(req.url, req.live, req.startMs / 1000);
+    void p.load(playUrl(req.url), req.live, req.startMs / 1000);
     const tick = setInterval(() => save(), SAVE_MS);
     return () => {
       clearInterval(tick);
@@ -179,7 +180,7 @@ export function PlayerScreen({
       // Reload: a failed stream starts with a fresh retry count (Android `prepare()`); live has no
       // "seek to the live edge" in the engine interface, so it reloads to get there (Android `seekToDefaultPosition`).
       if (req.live || stateRef.current === 'failed')
-        void p.load(req.url, req.live, req.live ? 0 : resumeAt);
+        void p.load(playUrl(req.url), req.live, req.live ? 0 : resumeAt);
       else engine()?.play();
     });
   }, [req.url, req.live]);

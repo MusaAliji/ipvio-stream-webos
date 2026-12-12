@@ -24,6 +24,7 @@ let listener: ((host: string | null) => void) | null = null;
 /** Loads the hosts the user agreed to. Call once at start; without it nothing is remembered. */
 export function initTls(s: KeyValueStore): void {
   store = s;
+  pending = null;
   agreed = openPrefs(s, FILE, 0).getStringSet(KEY, new Set());
 }
 
@@ -32,9 +33,13 @@ function setPending(host: string | null): void {
   listener?.(host);
 }
 
-/** The consent dialog follows the host waiting for an answer (null = none). One listener, like the toast host. */
+/**
+ * The consent dialog follows the host waiting for an answer (null = none), starting with
+ * one already waiting (Android reads Compose state). One listener, like the toast host.
+ */
 export function onPendingAsk(fn: ((host: string | null) => void) | null): void {
   listener = fn;
+  if (fn && pending !== null) fn(pending);
 }
 
 /** The user chose "Connect without encryption" for the pending host. */
@@ -57,6 +62,16 @@ const MISMATCH = /Hostname\/IP do(?:es not|esn't) match certificate's altnames/;
 /** Is the error "certificate does not match the host name"? */
 export function isHostMismatch(e: unknown): boolean {
   return e instanceof Error && MISMATCH.test(e.message);
+}
+
+/**
+ * The address the player opens: http for an agreed host, else [url] (Android
+ * `TapAwareDataSource`). shortcut: only the stream's own address; the engines load through
+ * the browser, so a mismatch during playback is never seen and absolute https segment
+ * addresses stay https (docs/PARITY.md).
+ */
+export function playUrl(url: string): string {
+  return TlsFallbackLogic.preferred(url, agreed) ?? url;
 }
 
 /** The http address for a failed request if the user agreed for its host; otherwise null, and the host is queued for the dialog. */
@@ -86,12 +101,12 @@ export function providerStream(req: HttpRequest, sink: HttpSink): HttpTransfer {
     },
   });
   const done = current.done.catch((e: unknown) => {
-    const low = answered || cancelled ? null : fallbackFor(req.url, e);
-    if (low === null) throw e;
+    const httpUrl = answered || cancelled ? null : fallbackFor(req.url, e);
+    if (httpUrl === null) throw e;
     console.warn(
       'Certificate does not match the address: connecting without encryption (you agreed)',
     );
-    current = httpStream({ ...req, url: low }, sink);
+    current = httpStream({ ...req, url: httpUrl }, sink);
     return current.done;
   });
   return {

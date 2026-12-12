@@ -101,8 +101,9 @@ export function HttpPage() {
           (e: unknown) => logLine(`TLS mismatch: ${String(e)}`),
         );
       } else if (digitOf(e.keyCode) === 0) {
-        localStorage.removeItem('ipvio_tls');
-        initTls(localStorageStore());
+        const store = localStorageStore();
+        store.removeItem('ipvio_tls');
+        initTls(store);
         logLine('TLS: agreed hosts forgotten');
       }
     };

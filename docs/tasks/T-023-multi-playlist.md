@@ -31,8 +31,8 @@ Port "Also show" (combine playlists, same title only once), area sources, varian
 ## Review (two-axis, 2026-12-12)
 
 - Fixed: `episodeList` skipped episode lists nested one level deeper (Android `epList`); `PlaylistModeLogic` test; `bySource` marked `shortcut:` (Android's `shownOf`: parental T-056, dead links, ignored groups, not ported in the store yet); one `rethrowAbort` reuse.
-- Not changed (deviations from Android, for the maintainer):
-  - While any list is parsed, the shown bytes of the other lists in memory count against the budget, also for the active list's refresh and re-parse, not only for a further list (webOS 25 freezes the heap reading, so Android's heap checks never fire there). With further playlists shown, the active list can stop with "too big" where Android would load it.
+- Decision after the review (maintainer, 2026-12-12): while any list is parsed, the shown bytes of the other lists in memory count against the budget, also for the active list's refresh and re-parse, not only for a further list (webOS 25 freezes the heap reading, so Android's heap checks never fire there). With further playlists shown, the active list can stop with "too big" where Android would load it. Kept as built.
+- Not changed (deviations from Android):
   - A further playlist whose refresh fails takes its stored copy without a second download (Android downloads again when nothing is stored).
   - `remove` rebuilds the shown list at once (Android keeps a removed further playlist until the next rebuild).
   - `mergeOrder` inserts in map order, not value order (only the values are read); `episodeList` reads number-like season keys ascending (`JSON.parse`, `shortcut:`).

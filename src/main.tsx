@@ -7,6 +7,7 @@ import { readGeneral } from './data/general';
 import { createM3uParser } from './data/m3u-parser';
 import { createPlaylistStore } from './data/playlist-store';
 import { secrets } from './data/secrets';
+import { withFailover } from './data/host-failover';
 import { initTls, providerStream } from './data/tls-fallback';
 import { indexForSetting, isRtl, setLanguage } from './i18n';
 import { indexedDbLargeStore } from './platform/indexed-db';
@@ -73,7 +74,7 @@ else if (root && location.hash === '#components') {
     large: indexedDbLargeStore(),
     secrets,
     parser: createM3uParser,
-    stream: providerStream,
+    stream: withFailover(providerStream),
     appVersion: appinfo.version,
     profile,
   });

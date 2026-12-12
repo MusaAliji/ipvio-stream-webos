@@ -28,6 +28,10 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 - `PlaylistLogic.xtreamUrl` is ported (Java `URLEncoder` encoding); the store already refuses non-http(s) addresses with "Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://)." in `state.error`.
 - `LoadLogic.FACTOR` is 2.3 on webOS (maintainer, T-020): about 63 MB of list fit on the 55UR80, so large provider lists reach the language question sooner than on Android.
 
+## Notes from T-022
+
+- Port `BackupFields`, "+ Backup-Server" and `HostHealthLine` (`AddPlaylistScreen.kt`) for Xtream logins: `store.setBackups(url, list)` before the load (failover then applies while the playlist is added), `store.backups(url)` for a pending add, `backupsValid` with `HostFailoverLogic.normalize` and the error `BACKUP_INVALID`; the state line reads `health(normalize(addr))` from `src/data/host-failover.ts` and updates on `onHealth`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`AddPlaylistScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt)

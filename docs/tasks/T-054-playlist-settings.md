@@ -14,6 +14,10 @@ Includes the hint shown when secrets fall back to plain text (`SettingsHub.kt` `
 
 - [ ] All options act like Android.
 
+## Notes from T-022
+
+- The playlist edit dialog (`PlaylistEditDialog.kt`) and the settings row (`SettingsHub.kt`, number of backup servers) use `store.backups`, `store.setBackups` and `store.downServers` (T-022); the backup-server fields and the state line come from T-024.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistEditDialog.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistEditDialog.kt)

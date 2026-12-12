@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import appinfo from '../../public/appinfo.json';
 import { createM3uParser } from '../data/m3u-parser';
+import { health, onHealth, withFailover } from '../data/host-failover';
 import { createPlaylistStore, keyOf, type Loaded } from '../data/playlist-store';
 import { secrets } from '../data/secrets';
 import { providerStream } from '../data/tls-fallback';
@@ -17,7 +18,9 @@ import { localStorageStore } from '../platform/storage';
  * cache; Green: read it (also after an app restart); 1: toggle hiding Turkish while reading;
  * Yellow: 100,000 entries as M3U text through the line pump, the parser and gzip; Blue: download
  * and parse the list at `localStorage['dev_m3u_url']` (set it through `ares-inspect`) with the
- * store; 0: delete both caches. English developer text, not UI strings (CLAUDE.md section 4).
+ * store; 2: save the backup servers at `localStorage['dev_backups']` (comma-separated) for that
+ * address (T-022; the servers' state and "Backup server used" show below); 0: delete both caches.
+ * English developer text, not UI strings (CLAUDE.md section 4).
  */
 
 const URL = 'http://dev.invalid/get.php?username=synthetic&password=100k';
@@ -81,17 +84,37 @@ function m3uText(items: readonly Item[]): string {
 export function PlaylistPage() {
   const [log, setLog] = useState<string[]>([]);
   const [progress, setProgress] = useState('');
+  const [servers, setServers] = useState('');
 
   useEffect(() => {
+    const logLine = (s: string) =>
+      setLog((l) => [`${new Date().toLocaleTimeString()} ${s}`, ...l].slice(0, 16));
     const store = createPlaylistStore({
       prefs: localStorageStore(),
       large: indexedDbLargeStore(),
       secrets,
       parser: createM3uParser,
-      stream: providerStream,
+      stream: withFailover(providerStream, logLine),
       appVersion: appinfo.version,
       profile: 0,
+      report: logLine,
     });
+    // Reachable / not reachable since … per server of dev_m3u_url (Android `HostHealthLine`)
+    const showServers = () => {
+      const u = localStorage.getItem('dev_m3u_url');
+      const base = u?.match(/^(https?:\/\/[^?#]+?)\/(?:get|player_api)\.php\?/i)?.[1];
+      if (!u || !base) return setServers('');
+      setServers(
+        [base, ...store.backups(u)]
+          .map((b) => {
+            const h = health(b);
+            const at = h ? new Date(h.at).toLocaleString() : '';
+            return `${b}: ${!h ? 'never used' : h.ok ? 'reachable' : `not reachable since ${at}`}`;
+          })
+          .join(' · '),
+      );
+    };
+    const offHealth = onHealth(showServers);
     // The loading progress (T-021: it keeps growing while an Xtream list is built from the API)
     const unsubscribe = store.subscribe(() => {
       const s = store.state;
@@ -101,8 +124,6 @@ export function PlaylistPage() {
     // The last list read stays in memory, so its size shows in a heap snapshot (DevTools `Runtime.getHeapUsage`).
     let kept: unknown = null;
     let busy = false;
-    const logLine = (s: string) =>
-      setLog((l) => [`${new Date().toLocaleTimeString()} ${s}`, ...l].slice(0, 16));
     const run = (what: string, f: () => Promise<string>) => {
       if (busy) return;
       busy = true;
@@ -207,6 +228,14 @@ export function PlaylistPage() {
             ? `${n} items in ${Math.round(t1 - t0)} ms`
             : `failed: ${store.state.error ?? store.state.refreshError}`;
         });
+      else if (digitOf(e.keyCode) === 2)
+        run('Backup servers', async () => {
+          const url = localStorage.getItem('dev_m3u_url');
+          if (!url) return "no localStorage['dev_m3u_url']";
+          await store.setBackups(url, (localStorage.getItem('dev_backups') ?? '').split(','));
+          showServers();
+          return `saved: ${store.backups(url).join(', ') || 'none'}`;
+        });
       else if (digitOf(e.keyCode) === 0)
         run('Delete cache', async () => {
           const large = indexedDbLargeStore();
@@ -226,16 +255,21 @@ export function PlaylistPage() {
     return () => {
       window.removeEventListener('keydown', onKey);
       unsubscribe();
+      offHealth();
     };
   }, []);
 
   return (
     <div style={{ padding: '96px', fontSize: '32px', lineHeight: 1.5 }}>
-      <h1 style={{ margin: '0 0 24px' }}>Playlist store and M3U parser (T-019, T-020)</h1>
+      <h1 style={{ margin: '0 0 24px' }}>
+        Playlist store, M3U parser, backup servers (T-019 to T-022)
+      </h1>
       <div style={{ opacity: 0.7 }}>
         Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line
-        pump, parser and gzip · Blue: download and parse dev_m3u_url · 0: delete
+        pump, parser and gzip · Blue: download and parse dev_m3u_url · 2: backup servers from
+        dev_backups · 0: delete
       </div>
+      <div id="servers">{servers}</div>
       <div id="progress">{progress}</div>
       {log.map((l, i) => (
         <div key={i}>{l}</div>

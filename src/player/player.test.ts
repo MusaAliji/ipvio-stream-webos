@@ -267,3 +267,57 @@ describe('reconnects', () => {
     expect(fake.online).toBeNull();
   });
 });
+
+describe('backup servers (Android HostFailover.DataSourceWrapper, per stream load)', () => {
+  const B1 = 'http://b1/live/1.ts';
+  const B2 = 'http://b2/live/1.ts';
+  let marks: string[];
+  const hosts = {
+    candidates: (u: string) => (u === LIVE ? [LIVE, B1, B2] : [u]),
+    markWorking: (u: string) => marks.push(`ok ${u}`),
+    markFailed: (u: string) => marks.push(`down ${u}`),
+    open: (u: string) => `${u}?tls`,
+  };
+  const withHosts = () => createPlayer(stage, callbacks, { ...fake.deps(), hosts });
+  beforeEach(() => (marks = []));
+
+  it('opens the first candidate and marks it working when it plays', async () => {
+    const p = withHosts();
+    await p.load(LIVE, true);
+    expect(fake.last.req.url).toBe(`${LIVE}?tls`);
+    fake.last.emit({ type: 'ready' });
+    expect(marks).toEqual([`ok ${LIVE}`]);
+  });
+
+  it('a server that does not answer or reports 5xx moves the stream to the next one at once', async () => {
+    const p = withHosts();
+    await p.load(LIVE, true);
+    fake.last.fail(0, 2001);
+    expect(fake.last.req.url).toBe(`${B1}?tls`);
+    fake.last.fail(502);
+    expect(fake.last.req.url).toBe(`${B2}?tls`);
+    fake.last.emit({ type: 'ready' });
+    expect(marks).toEqual([`down ${LIVE}`, `down ${B1}`, `ok ${B2}`]);
+    expect(retries).toEqual([]);
+    expect(fake.made.length).toBe(3);
+    expect(fake.maxAlive).toBe(1);
+  });
+
+  it('when every server failed, the normal retry starts again on the first candidate', async () => {
+    const p = withHosts();
+    await p.load(LIVE, true);
+    for (let i = 0; i < 3; i++) fake.last.fail(503);
+    expect(retries).toEqual([['error', 1, null]]);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(fake.last.req.url).toBe(`${LIVE}?tls`);
+  });
+
+  it('a refusal (4xx) stays on the server', async () => {
+    const p = withHosts();
+    await p.load(LIVE, true);
+    fake.last.fail(404);
+    expect(failed).toEqual([404]);
+    expect(fake.made.length).toBe(1);
+    expect(marks).toEqual([]);
+  });
+});

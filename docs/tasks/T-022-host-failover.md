@@ -1,6 +1,6 @@
 # T-022 Xtream backup servers (host failover)
 
-**Status:** ready-for-agent  
+**Status:** in review  
 **Issue:** #22  
 **Milestone:** M2 Sources
 
@@ -10,8 +10,24 @@ Port backup server handling: ordered hosts per playlist, failover on errors, log
 
 ## Acceptance criteria
 
-- [ ] Ported tests pass.
-- [ ] Failover visible in Diagnostics.
+- [x] Ported tests pass.
+- [x] Failover visible in Diagnostics: through the store's `report` hook (`console.warn` until T-058) and the dev page `#playlist` (maintainer, 2026-12-12; the Diagnostics screen is T-058).
+
+## Decisions (maintainer, 2026-12-12)
+
+- Streams fail over per stream load, not per request: the engines fetch segments themselves (`docs/PARITY.md`).
+- "Visible in Diagnostics" = the report hook plus the server state on the dev page `#playlist`; T-058 shows both.
+- The backup-server fields and the reachable line go to the add screen (T-024) and the playlist edit dialog (T-054); export and import of backup servers to the phone transfer (T-063). Notes there.
+- Test seams: `HostFailoverLogic` (ported test), `withFailover` over a fake inner stream, the store over `memoryStore`, `createPlayer` with the fake engine.
+
+## Done
+
+- `src/logic/host-failover-logic.ts` (+ ported `HostFailoverLogicTest`): `normalize`, `baseIndex`, `candidates`, `group`, `pickGroup`.
+- `src/data/host-failover.ts` (+ test): groups, the server that answered last (until restart), server state saved in `ipvio` `xt_host_health` (`{base: [ok, since]}`, Android's format), `onHealth`; `withFailover` (Android `HostFailover.Interceptor`) around `providerStream`: a connection error, 5xx, 401, 403 or 404 before the body moves on to the next server; if none works the last refusal is passed on, else the last error; a cancel tries no other server; "Backup server used because the first one did not answer" goes to the report hook.
+- `src/data/playlist-store.ts`: `backups`, `setBackups` (`xt_backup_<hash>` = `[main, backup…]` in `ipvio`, Android's key and format), `downServers`, the groups handed over at start, after an add, `setBackups`, `remove` and `clearPending` (Android `syncFailover`, `adding`).
+- `src/player/player.ts`: `hosts` dep (`StreamHosts`); a stream opens on the last working server; a connection error or 5xx (Android `serverDown`) moves it to the next server at once without a retry message; once all failed, the normal retry starts again on the first candidate. `player-screen.tsx` passes the failover with the TLS fallback's `playUrl` per server.
+- `main.tsx`: the app store uses `withFailover(providerStream)`. Dev page `#playlist`: key 2 saves `localStorage['dev_backups']` as backup servers of `dev_m3u_url`; the servers' state shows above the progress line, reports in the log.
+- The privacy note ("Xtream backup servers receive the login of their playlist") is already in `README.md`.
 
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
@@ -31,4 +47,14 @@ Low.
 
 ## Test results
 
-_Filled in by the PR: checks run, device test on the 55UR80._
+- PC: typecheck, lint, Vitest (63 files, 606 tests), `npm run package` pass.
+- 55UR80: **not run** (the maintainer did not ask for an install). Emulator: **not run**.
+
+## Device test steps (55UR80)
+
+1. `npm run deploy`, open `index.html#playlist`. Through `ares-inspect` set `localStorage['dev_m3u_url']` to an Xtream get.php address whose host does not answer (for example `http://10.255.255.1:8080/get.php?username=u&password=p`) and `localStorage['dev_backups']` to the provider's real address (never in the repository or a log).
+2. Key 2: the log shows "Backup servers: saved: http://…"; the servers line shows both addresses as "never used".
+3. Key 0, then Blue: the log shows "Backup server used because the first one did not answer" and "Download and parse: N items …"; the servers line shows the first address "not reachable since …" and the backup "reachable".
+4. Reload the page (`location.reload()`): the servers line keeps both states (`xt_host_health`).
+5. In the app, play a channel of that list (once T-025 loads it at start): it plays from the backup server without a retry message.
+

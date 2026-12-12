@@ -24,6 +24,10 @@ Run the HTTP server in the service on ports 8765–8775 with the 4-digit code, r
 - The JS service exits 5 s after its last answered call (`webos-service` idle timer, measured on the 55UR80), whether the app is visible or hidden. The server must hold an ActivityManager activity (or a subscription) while it listens, complete it when it stops, and measure how long webOS lets it run while the app is suspended (`docs/ARCHITECTURE.md` section 6).
 - Service code is ES5 for Node v0.12.2 (webOS 4); `http` server only, no newer built-ins.
 
+## Notes from T-022
+
+- `PlaylistStore.exportLists`/`importLists` carry each playlist's `backups`; the store has `backups` and `setBackups` (T-022). Not ported yet: the two functions themselves.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PhoneImport.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PhoneImport.kt)

@@ -273,7 +273,8 @@ describe('backup servers (Android HostFailover.DataSourceWrapper, per stream loa
   const B2 = 'http://b2/live/1.ts';
   let marks: string[];
   const hosts = {
-    candidates: (u: string) => (u === LIVE ? [LIVE, B1, B2] : [u]),
+    candidates: (u: string) =>
+      u === LIVE ? [LIVE, B1, B2] : u === VOD ? [VOD, 'http://b1/movie/1.mp4'] : [u],
     markWorking: (u: string) => marks.push(`ok ${u}`),
     markFailed: (u: string) => marks.push(`down ${u}`),
     open: (u: string) => `${u}?tls`,
@@ -310,6 +311,15 @@ describe('backup servers (Android HostFailover.DataSourceWrapper, per stream loa
     expect(retries).toEqual([['error', 1, null]]);
     await vi.advanceTimersByTimeAsync(1500);
     expect(fake.last.req.url).toBe(`${LIVE}?tls`);
+  });
+
+  it('any error of the TV\'s own player moves on (it reports an unreachable server as "not supported")', async () => {
+    const p = withHosts();
+    await p.load(VOD, false);
+    fake.last.fail(0, 0);
+    expect(fake.last.req.url).toBe('http://b1/movie/1.mp4?tls');
+    expect(marks).toEqual([`down ${VOD}`]);
+    expect(retries).toEqual([]);
   });
 
   it('a refusal (4xx) stays on the server', async () => {

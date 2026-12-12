@@ -66,8 +66,13 @@ const NO_HOSTS: StreamHosts = {
   open: (u) => u,
 };
 
-/** Android `serverDown`: no answer, or a server error (5xx). A 4xx means the server is alive. */
-const serverDown = (e: EngineError): boolean =>
+/**
+ * Android `serverDown`: no answer, or a server error (5xx). A 4xx means the server is alive.
+ * The TV's own `<video>` gives no status and reports an unreachable server as "not supported"
+ * (MediaError 4, 55UR80), so every native error counts (maintainer decision 2026-12-12).
+ */
+const serverDown = (e: EngineError, kind: EngineKind): boolean =>
+  kind === 'native' ||
   e.status >= 500 ||
   (e.status === 0 &&
     (e.code === PlaybackErrorCodes.IO_NETWORK_CONNECTION_FAILED ||
@@ -166,7 +171,7 @@ export function createPlayer(
       case 'error': {
         errored = true;
         last = 'other';
-        if (serverDown(e.error)) {
+        if (serverDown(e.error, engineFor(origin))) {
           hosts.markFailed(servers[at]!);
           if (at < servers.length - 1) {
             useServer(at + 1);

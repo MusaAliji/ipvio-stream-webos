@@ -3,11 +3,12 @@
 - **Current task:** T-022 Xtream backup servers (#22), branch `feat/T-022-host-failover`, PR #110 into `dev`.
 - **Decisions (maintainer, 2026-12-12):** streams fail over per stream load (PARITY row "Backup servers during playback"); "visible in Diagnostics" = report hook + dev page `#playlist`; fields and state line to T-024/T-054, export/import to T-063; test seams: logic, `withFailover`, store, player.
 - **Done:** `src/logic/host-failover-logic.ts` (+ ported test), `src/data/host-failover.ts` (+ test), store `backups`/`setBackups`/`downServers`/`syncFailover` (`xt_backup_<hash>`, `xt_host_health` in `ipvio`), player `hosts` dep, `main.tsx` `withFailover(providerStream)`, dev page key 2. Docs: task file, CHANGELOG, PARITY (one row), ARCHITECTURE, notes in T-024, T-054, T-058, T-063.
-- **Test results:** PC: typecheck, lint, Vitest (63 files, 606 tests), `npm run package` pass. 55UR80: steps 1–4 pass; step 5 passes with mpegts.js, fails with the native `<video>` (unreachable host reported as MediaError 4); a dropping main server costs 120 s per request (no connect timeout). Emulator: **not run**.
+- **Test results:** PC: typecheck, lint, Vitest (63 files, 607 tests), `npm run package` pass. 55UR80: steps 1–4 pass; step 5 passes with mpegts.js, fails with the native `<video>` (unreachable host reported as MediaError 4); a dropping main server costs 120 s per request (no connect timeout). Emulator: **not run**.
 - **Review (two-axis, this session):** fixed: ARCHITECTURE rows, dev page address parsing. Not changed: details in the task file.
-- **Open problems (maintainer decisions):** native `<video>` streams do not fail over; no connect timeout, so the backup is tried only after 120 s. Details in the task file.
+- **Decisions after the device run (maintainer, 2026-12-12):** every native `<video>` error counts as server down (done, player test; not run again on the TV); the connect timeout is follow-up T-086 (#111).
+- **Open problems:** step 5 with the native `<video>` not run again on the TV.
 - **TV state:** the agent removed the `ipvio` entry in `localStorage` (reset of the server state) and overwrote `dev_m3u_url` / `dev_backups` (old values not kept); `dev_playback_streams` was empty and is removed again. The clean PR build is installed.
-- **Next step:** maintainer decides the two open problems, then reviews PR #110.
+- **Next step:** maintainer reviews PR #110.
 
 ## Previous task
 

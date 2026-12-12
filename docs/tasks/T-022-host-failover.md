@@ -18,6 +18,7 @@ Port backup server handling: ordered hosts per playlist, failover on errors, log
 - Streams fail over per stream load, not per request: the engines fetch segments themselves (`docs/PARITY.md`).
 - "Visible in Diagnostics" = the report hook plus the server state on the dev page `#playlist`; T-058 shows both.
 - The backup-server fields and the reachable line go to the add screen (T-024) and the playlist edit dialog (T-054); export and import of backup servers to the phone transfer (T-063). Notes there.
+- After the device run: every error of the TV's own `<video>` counts as "server down" (it reports an unreachable server as MediaError 4, "not supported"); an unsupported file then costs one try per backup server. The missing connect timeout is a follow-up task, T-086 (#111).
 - Test seams: `HostFailoverLogic` (ported test), `withFailover` over a fake inner stream, the store over `memoryStore`, `createPlayer` with the fake engine.
 
 ## Done
@@ -52,13 +53,13 @@ Low.
 
 ## Test results
 
-- PC: typecheck, lint, Vitest (63 files, 606 tests), `npm run package` pass.
+- PC: typecheck, lint, Vitest (63 files, 607 tests), `npm run package` pass.
 - 55UR80 (webOS 25, 2026-12-12), installed with `npm run deploy`, driven by the agent through `ares-inspect`. Main server: a closed port on the PC (the firewall drops the packets, so it never answers); backup: a synthetic Xtream server on the PC.
   - Steps 1–2 pass: key 2 saves the backup; both servers "never used".
   - Step 3 passes: the main server fails after 120 s (the store's idle timeout), get.php comes from the backup, "Backup server used because the first one did not answer" is logged, 50 items loaded; the three category requests go straight to the backup; main "not reachable since …" (first failure time kept), backup "reachable".
   - Step 4 passes: both states survive an app restart (`xt_host_health`). Fixed on the way: the dev page now starts the store on load, so the servers line shows the saved states.
-  - Step 5 (temporary build exposing the store, not committed): **passes with mpegts.js** (live `.ts`): the main fails after about 130 s, the player moves to the backup at once without a retry message, one request reaches the backup, the stream plays. **Fails with the TV's own `<video>`** (`.mp4`): the TV reports the unreachable server as MediaError 4 (source not supported), not as a network error, so `serverDown` is false and the player retries the main server with "Connection lost – retrying (1/3)" after 81 s, never the backup. Open, maintainer decision.
-  - Found: a main server that drops packets costs 120 s per request before the backup is tried (Android: 20 s connect timeout for the playlist, `Net.withTimeouts(20, 120)`). The HTTP layer has one idle timeout, no connect timeout (T-017 `shortcut:`). Open, maintainer decision.
+  - Step 5 (temporary build exposing the store, not committed): **passes with mpegts.js** (live `.ts`): the main fails after about 130 s, the player moves to the backup at once without a retry message, one request reaches the backup, the stream plays. **Failed with the TV's own `<video>`** (`.mp4`): the TV reports the unreachable server as MediaError 4 (source not supported), not as a network error, so `serverDown` was false and the player retried the main server with "Connection lost – retrying (1/3)" after 81 s, never the backup. Fixed by the maintainer's decision (every native error counts, player test added); not run again on the TV.
+  - Found: a main server that drops packets costs 120 s per request before the backup is tried (Android: 20 s connect timeout for the playlist, `Net.withTimeouts(20, 120)`). The HTTP layer has one idle timeout, no connect timeout . Follow-up task T-086 (#111), maintainer decision.
   - Also seen, as on Android: a 404 from the backup on a `player_api.php` action marks the backup "not reachable" and sends the request back to the main server.
 - Emulator: **not run**.
 

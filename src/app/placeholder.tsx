@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import appinfo from '../../public/appinfo.json';
 import { urlId } from '../data/item-id';
 import { watchStore } from '../data/watch';
@@ -8,6 +8,8 @@ import { restartApp } from '../platform/lifecycle';
 import { localStorageStore, type KeyValueStore } from '../platform/storage';
 import { FocusContext, setFocus, useFocusable } from '../ui/focus';
 import { PUBLIC_STREAMS, STREAM_STORE, parseStreams } from '../ui/playback-streams';
+import { PlaylistEditDialog } from '../ui/playlist-edit-dialog';
+import type { PlaylistStore } from '../data/playlist-store';
 
 /**
  * Stand-in for every screen until the real ones are ported (M1, M3): shows
@@ -17,7 +19,8 @@ import { PUBLIC_STREAMS, STREAM_STORE, parseStreams } from '../ui/playback-strea
  * case in the shell. The second row plays the test streams of the playback
  * probe (T-012), plus the maintainer's own saved under `dev_playback_streams`,
  * in the player screen (T-014). The third row lists "Continue watching" and
- * resumes at the remembered position (T-015), until Home has the real row (T-030).
+ * resumes at the remembered position (T-015), until Home has the real row (T-030). The fourth row
+ * opens the edit window of each saved playlist (T-024), until Settings > Playlists exists (T-054).
  */
 
 type SetNav = (f: (n: Nav) => Nav) => void;
@@ -55,16 +58,20 @@ export function Placeholder({
   setNav,
   store,
   profile,
+  playlists,
 }: {
   screen: Screen;
   nav: Nav;
   setNav: SetNav;
   store: KeyValueStore;
   profile: number;
+  playlists: PlaylistStore;
 }) {
   const row = useFocusable<HTMLDivElement>({ focusKey: 'dev-row' });
   const streams = useFocusable<HTMLDivElement>({ focusKey: 'dev-streams' });
   const resume = useFocusable<HTMLDivElement>({ focusKey: 'dev-resume' });
+  const pls = useFocusable<HTMLDivElement>({ focusKey: 'dev-playlists' });
+  const [editing, setEditing] = useState<number | null>(null);
   const list = useMemo(
     () => [...PUBLIC_STREAMS, ...parseStreams(localStorageStore().getItem(STREAM_STORE))],
     [],
@@ -136,6 +143,25 @@ export function Placeholder({
           ))}
         </div>
       </FocusContext.Provider>
+      <FocusContext.Provider value={pls.focusKey}>
+        <div ref={pls.ref} class="dev__row dev__row--streams">
+          {playlists.lists.map((p, i) => (
+            <DevButton
+              key={p.url}
+              label={`Edit: ${p.name}${i === playlists.active ? ' (main)' : ''}`}
+              onOk={() => setEditing(i)}
+            />
+          ))}
+        </div>
+      </FocusContext.Provider>
+      {editing !== null && (
+        <PlaylistEditDialog
+          store={playlists}
+          index={editing}
+          onAdd={() => setNav((n) => ({ ...n, adding: true }))}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </main>
   );
 }

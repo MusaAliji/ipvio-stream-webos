@@ -463,7 +463,7 @@ export function createM3uParser(
   };
 }
 
-/** The quick pass without building titles: titles and bytes per language (for the language choice, T-024). */
+/** The quick pass without building titles: titles and bytes per language (for the language choice, T-087). */
 export function createM3uScanner(check: (shownBytes: number) => void) {
   const c = entryReader(check, () => true);
   return {

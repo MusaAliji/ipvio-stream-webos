@@ -133,6 +133,17 @@ export function useFocusTrap(key: string): void {
   }, [key]);
 }
 
+/** Stops (or restarts) arrow and OK handling, while a text input has the keys. */
+export function pauseNav(paused: boolean): void {
+  if (paused) SpatialNavigation.pause();
+  else SpatialNavigation.resume();
+}
+
+/** Moves focus one step, like an arrow key (Android `FocusManager.moveFocus`). */
+export function moveFocus(direction: 'up' | 'down' | 'left' | 'right'): void {
+  void SpatialNavigation.navigateByDirection(direction, {});
+}
+
 /** Moves focus to the element or container with this key. */
 export function setFocus(focusKey: string): void {
   void SpatialNavigation.setFocus(focusKey);

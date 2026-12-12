@@ -17,6 +17,11 @@ Port refresh plans without WorkManager: refresh on app start and while the app i
 
 - `load(url, { startup: true })` already waits `REFRESH_DELAY_MS` before the silent refresh when the stored list is on screen. Not ported: the read-ahead at start (`preread`), `refreshCacheOnly`, and the refresh plan cleanup in `remove`.
 
+## Notes from T-024
+
+- The edit window (`src/ui/playlist-edit-dialog.tsx`) has no refresh plan yet: port `RefreshEditor` (`PlaylistEditDialog.kt`) there, the `refresh` field of `PlaylistManageLogic.Draft` (`src/logic/playlist-manage-logic.ts`) and the refresh case of `PlaylistManageLogicTest` (`refreshPlanChangeIsDetected`); "Apply" then saves the plan and reschedules.
+- The app does not load the saved playlist at start yet; closing the add screen already reloads it (`AddFlowLogic.shouldReloadAfterAddClosed` in `App.tsx`), and `hasList` in `App.tsx` is still false.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistRefresh.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistRefresh.kt)

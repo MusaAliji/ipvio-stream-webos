@@ -1,0 +1,145 @@
+/* Add-playlist screen (Android `AddPlaylistScreen.kt`). */
+
+.add {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: calc(12 * var(--dp)) calc(28 * var(--dp));
+  font-family: var(--font-family);
+  color: #ffffff;
+}
+
+.add__form {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(900 * var(--dp));
+  max-height: 100%;
+  overflow-y: auto;
+  /* The focused button is enlarged and must not be cut off */
+  padding: calc(10 * var(--dp));
+}
+
+.add__head {
+  display: flex;
+  align-items: center;
+}
+
+.add__mark {
+  width: calc(36 * var(--dp));
+  height: calc(36 * var(--dp));
+  margin-right: calc(10 * var(--dp));
+}
+
+.add__brand {
+  font-size: calc(28 * var(--sp));
+  font-weight: 800;
+}
+
+.add__title {
+  margin-left: calc(24 * var(--dp));
+  font-size: calc(22 * var(--sp));
+  font-weight: 700;
+}
+
+.add__note {
+  padding: calc(10 * var(--dp));
+  border: calc(1 * var(--dp)) solid var(--c-surf2);
+  border-radius: var(--radius-m);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.add__note p {
+  margin: 0;
+}
+
+.add__note-title {
+  color: var(--c-accent2);
+  font-size: calc(14 * var(--sp));
+  font-weight: 700;
+}
+
+.add__note-text {
+  margin-top: calc(2 * var(--dp)) !important;
+  color: var(--c-muted);
+  font-size: calc(12 * var(--sp));
+  line-height: calc(16 * var(--sp));
+}
+
+.add__buttons {
+  padding: calc(5 * var(--dp)) calc(8 * var(--dp));
+}
+
+.add__pair {
+  display: flex;
+}
+
+.add__half {
+  flex: 1;
+  min-width: 0;
+}
+
+.add__half + .add__half {
+  margin-left: calc(8 * var(--dp));
+}
+
+[dir='rtl'] .add__half + .add__half {
+  margin-left: 0;
+  margin-right: calc(8 * var(--dp));
+}
+
+.add__backup-hint {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: calc(15 * var(--sp));
+}
+
+.add__error {
+  margin: 0;
+  color: var(--c-danger);
+  font-size: calc(14 * var(--sp));
+  line-height: calc(18 * var(--sp));
+}
+
+.host-health {
+  display: flex;
+  align-items: center;
+  margin-top: calc(4 * var(--dp));
+  font-size: calc(14 * var(--sp));
+}
+
+.host-health > * + * {
+  margin-left: calc(6 * var(--dp));
+}
+
+[dir='rtl'] .host-health > * + * {
+  margin-left: 0;
+  margin-right: calc(6 * var(--dp));
+}
+
+/* Playlist edit window (Android `PlaylistEditDialog.kt`). */
+
+.pl-edit__host,
+.pl-edit__main {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pl-edit__host {
+  color: var(--c-muted);
+  font-size: calc(14 * var(--sp));
+}
+
+.pl-edit__main {
+  font-size: calc(15 * var(--sp));
+}
+
+.pl-edit__body {
+  max-height: calc(420 * var(--dp));
+  overflow-y: auto;
+  /* Room for the enlarged focused pill */
+  padding: calc(6 * var(--dp));
+}

@@ -1,6 +1,6 @@
 # T-024 Add-playlist screen and playlist management
 
-**Status:** ready-for-agent  
+**Status:** in review (PR into `dev`)  
 **Issue:** #24  
 **Milestone:** M2 Sources
 
@@ -13,6 +13,32 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 - [ ] Add, edit, delete and switch playlists on the TV.
 - [ ] The system keyboard opens on text fields and closes on Back.
 - [ ] Ported tests pass.
+
+## Decisions (maintainer, 2026-12-12)
+
+- The language question of very large playlists (scan pass, `LangAsk`, `LangPicker`, "Choose languages") is split out into T-087 (#113), which blocks v0.1.0 (T-049); a too-big list still stops with the "too big" message.
+- Add-screen parts that need later tasks are left out until their task, with a note there: Stalker portal (T-062), device file and phone card (T-064), backup from another device (T-065), "Continue without playlist" (T-026).
+- "Paste from clipboard" is not ported: no clipboard on the TV. Covered by the existing PARITY row "Clipboard paste" (replaced by the phone remote, T-064).
+- The edit window opens from a stand-in row on the placeholder home screen until Settings > Playlists (T-054). The refresh-plan editor and `Draft.refresh` move to T-025 (note there).
+
+## Done
+
+- `src/logic/add-flow-logic.ts`, `src/logic/playlist-manage-logic.ts`, with the ported tests (`TAB_SETTINGS` in `nav-logic.ts`).
+- Store: `switchTo(i)` (+ test). The identifier flag uses `setNativeUa` from `src/data/playlist-ua.ts`.
+- `Field`, `ConfirmPill`, `Hint` (`components.tsx`), `SelectRow` (`overlays.tsx`), `pauseNav`, `moveFocus` (`focus.ts`).
+- `src/ui/add-playlist-screen.tsx` (+ CSS): the screen, `PlaylistLoadingOverlay`, `BackupFields`, `HostHealthLine`, `useStoreUpdates`.
+- `src/ui/playlist-edit-dialog.tsx`.
+- `App.tsx`: start on the add screen (`main.tsx` waits for `init` and `pending`), cancellable once playlists exist, reload after closing (`AddFlowLogic`), loading screen while a switched list is read; `placeholder.tsx` row "Edit: <name>".
+- Docs: CHANGELOG, ARCHITECTURE, T-087 task file and issue #113, notes in T-025, T-026, T-054, T-062, T-064, T-065; T-049 blocked by #113.
+
+## Device test steps (55UR80)
+
+1. Without saved playlists (or after deleting all), start the app: the add screen opens, focus on "M3U link"; Back quits.
+2. Move to the M3U field: it is highlighted, no keyboard. OK: the system keyboard opens; type an address; Enter (Done) closes it and focus stays on the field. Open it again and press Back: the keyboard closes, the field keeps the text, the screen stays.
+3. "Add": the loading screen shows progress; the list loads and the screen closes.
+4. Stand-in home screen: "Add playlist" opens the screen with "Cancel"; Back leaves it. Add an Xtream login with a wrong backup address: "Backup server invalid"; with a valid one it loads.
+5. Row "Edit: <name>": rename, change the content mode, "Apply": the name and mode apply. "Make main list" on the other playlist: the loading screen, then that list. "Delete" twice: gone; deleting the last opens the add screen.
+6. Password field: shown as dots, "Show password" shows it. Up/Down while typing (if the keyboard lets arrows through) leave the field.
 
 ## Notes from T-011
 

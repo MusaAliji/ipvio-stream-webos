@@ -22,6 +22,11 @@ Includes the hint shown when secrets fall back to plain text (`SettingsHub.kt` `
 
 - The "Also show" and content-mode controls use the store API listed in T-024 (`setShown`/`applyMulti`, `setMode`/`reapplyLanguages`/`applyMode`, `isShown`, `shownIndex`, `sourceNames`).
 
+## Notes from T-024
+
+- The edit window is `PlaylistEditDialog` (`src/ui/playlist-edit-dialog.tsx`, props `store`, `index`, `onAdd`, `onClose`), and `BackupFields`, `HostHealthLine`, `BACKUP_HINT`, `BACKUP_INVALID`, `backupsValid`, `backupList` are exported from `src/ui/add-playlist-screen.tsx`; `SelectRow` (`overlays.tsx`), `ConfirmPill` and `Hint` (`components.tsx`) are ported. Open it from the playlist rows ("Edit") and remove the stand-in row of the placeholder home screen (`src/app/placeholder.tsx`).
+- `store.switchTo(i)` makes a playlist the main list (from its cache).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistEditDialog.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistEditDialog.kt)

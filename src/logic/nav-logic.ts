@@ -11,6 +11,7 @@
 export const TAB_HOME = 0;
 export const TAB_LIVE = 3;
 export const TAB_SEARCH = 4;
+export const TAB_SETTINGS = 5;
 
 /** Back twice within this time on the home screen quits (Android `HomeScreen.kt`). */
 export const EXIT_CONFIRM_MS = 2500;

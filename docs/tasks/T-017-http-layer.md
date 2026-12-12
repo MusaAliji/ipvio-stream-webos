@@ -1,6 +1,6 @@
 # T-017 HTTP layer: browser first, service fallback
 
-**Status:** in review (branch `feat/T-017-http-layer`)  
+**Status:** in review (branch `feat/T-017-http-layer`, PR #105)  
 **Issue:** #17  
 **Milestone:** M2 Sources
 

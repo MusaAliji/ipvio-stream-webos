@@ -55,7 +55,9 @@ const secrets = (canEncrypt = true): Secrets => ({
 
 interface Reply {
   status?: number;
-  body?: string;
+  body?: string | Uint8Array;
+  /** Content-Type; default audio/x-mpegurl. */
+  type?: string;
   /** Content-Length to announce; default the body length, -1 = none. */
   length?: number;
   error?: Error;
@@ -74,12 +76,15 @@ function network(replies: Reply[]) {
       if (r.error) throw r.error;
       const head: HttpHead = {
         status: r.status ?? 200,
-        headers: { 'content-type': 'audio/x-mpegurl' },
+        headers: { 'content-type': r.type ?? 'audio/x-mpegurl' },
         url: req.url,
         via: 'browser',
       };
       sink.onHead?.(head);
-      const b = new TextEncoder().encode(r.body ?? '');
+      const b =
+        typeof r.body === 'string' || r.body === undefined
+          ? new TextEncoder().encode(r.body ?? '')
+          : r.body;
       for (let i = 0; i < b.length; i += 7) {
         sink.onChunk(b.subarray(i, i + 7));
         sink.onProgress?.(Math.min(i + 7, b.length), r.length ?? b.length);
@@ -216,6 +221,53 @@ describe('playlist store', () => {
     expect(store.state.error).toBe(MSG_TOO_BIG);
     expect(store.askNext).toBe(true);
     expect(store.budget()).toBe(Math.trunc((100 * 0.4) / 0.65));
+  });
+
+  it('a list in another charset is stored as UTF-8 for the next language change', async () => {
+    const latin1 = Uint8Array.from(
+      '#EXTM3U\nLIVE|de|Gr\u00f6\u00dfe|http://h/1\nLIVE|tr|TRT|http://h/2\n',
+      (c) => c.charCodeAt(0),
+    );
+    const { store, env } = make([{ body: latin1, type: 'audio/x-mpegurl; charset=ISO-8859-1' }]);
+    await store.load(URL_A, { save: true });
+    expect(titles(store.loaded?.items)).toEqual(['Größe', 'TRT']);
+    hideLangs(env, 'tr');
+    await store.reapplyLanguages();
+    expect(titles(store.loaded?.items)).toEqual(['Größe']);
+  });
+
+  it('a failed refresh keeps the stored whole list', async () => {
+    const { store, env } = make([{ body: LIST }, { body: '#EXTM3U\n' }]);
+    await store.load(URL_A, { save: true });
+    expect(await store.load(URL_A)).toBe(false);
+    expect(titles(store.loaded?.items).length).toBe(4); // the old list stays on screen
+    expect(store.state.refreshError).toBe('Keine Sender in der Playlist gefunden.');
+    hideLangs(env, 'de');
+    await store.reapplyLanguages();
+    expect(titles(store.loaded?.items)).toEqual(['TRT 1', 'Lost']);
+  });
+
+  it('cancel while the cache is read resolves with the cancel message', async () => {
+    // The guard runs every 2,000 entries
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const first = make([{ body: big }]);
+    await first.store.load(URL_A, { save: true });
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    const slow: LargeStore = {
+      ...first.env.large,
+      get: async <T>(k: string) => {
+        if (k.includes('/')) await gate;
+        return first.env.large.get<T>(k);
+      },
+    };
+    const { store } = make([], { env: { prefs: first.env.prefs, large: slow } });
+    const loading = store.load(URL_A, { skipNetworkWhenCached: true });
+    await new Promise((r) => setTimeout(r, 0));
+    store.cancel();
+    open();
+    expect(await loading).toBe(false);
+    expect(store.state.error).toBe(MSG_CANCEL);
   });
 
   it('cancel stops the download; the job is remembered as cancelled', async () => {

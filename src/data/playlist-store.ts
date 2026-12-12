@@ -6,7 +6,6 @@ import {
   type Cached,
   CHUNK,
   type ChunkSource,
-  CacheCorrupt,
   readCache,
   readHeader,
   writeCache,
@@ -18,6 +17,7 @@ import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
 import type { LargeStore } from '../platform/large-store';
 import { type Heap, heap as jsHeap } from '../platform/memory';
 import type { KeyValueStore } from '../platform/storage';
+import { ChunkWriter, dropUnfinished, openFile, removeFile } from './chunk-file';
 import { javaHashCode } from './java-hash';
 import { uaFor } from './playlist-ua';
 import { openPrefs } from './prefs';
@@ -35,9 +35,7 @@ import { isHostMismatch } from './tls-fallback';
  *    `CompressionStream`, the whole list gzipped (`pl_<hash>.m3u.gz`), so another language
  *    selection works without a new download.
  *
- * Large files live in IndexedDB as chunks: `<name>` holds `{gen, n}` and the chunks are
- * `<name>/<gen>/<i>`. A new version is written under a new `gen` and the manifest is switched last,
- * like Android's write-to-tmp-then-rename.
+ * Both live in IndexedDB as chunked files (`src/data/chunk-file.ts`).
  *
  * Not here yet: the parser (T-020, through [PlaylistStoreDeps.parser]); `normalizeUrl` (T-020);
  * the Xtream API, category order and cut-list check (T-021); backup servers (T-022); several
@@ -84,6 +82,24 @@ export interface PlaylistParser {
   end(): ParsedPlaylist;
 }
 export type ParserFactory = (hidden: ReadonlySet<string>, check: () => void) => PlaylistParser;
+
+/**
+ * [save] = newly added (adopted into the list only on success, remembered before), [resumed] =
+ * continued automatically, [startup] = the silent start refresh, [skipNetworkWhenCached] = the
+ * stored list is enough.
+ */
+export interface LoadOptions {
+  save?: boolean;
+  skipNetworkWhenCached?: boolean;
+  resumed?: boolean;
+  startup?: boolean;
+}
+
+/** A parsed download and its gzipped whole list, not yet committed. */
+interface Downloaded {
+  parsed: ParsedPlaylist;
+  gz: ChunkWriter | null;
+}
 
 export interface PlaylistStoreDeps {
   /** Preferences (`ipvio`, `ipvio_lang`). */
@@ -150,100 +166,7 @@ export function hostOf(url: string): string {
   }
 }
 
-// ------------------------------------------------------------------ chunked files in IndexedDB
-
-interface Manifest {
-  gen: number;
-  n: number;
-}
-
-let genSeq = 0;
-const chunkKey = (name: string, gen: number, i: number) => `${name}/${gen}/${i}`;
-
-async function dropChunks(large: LargeStore, name: string, m: Manifest): Promise<void> {
-  for (let i = 0; i < m.n; i++) await large.delete(chunkKey(name, m.gen, i));
-}
-
-async function removeFile(large: LargeStore, name: string): Promise<void> {
-  const m = await large.get<Manifest>(name);
-  if (m) await dropChunks(large, name, m);
-  await large.delete(name);
-}
-
-async function openFile(
-  large: LargeStore,
-  name: string,
-): Promise<(ChunkSource & { gen: number }) | null> {
-  const m = await large.get<Manifest>(name);
-  if (!m) return null;
-  return {
-    gen: m.gen,
-    length: m.n,
-    get: async (i) => {
-      const c = await large.get<Uint8Array>(chunkKey(name, m.gen, i));
-      if (!c) throw new CacheCorrupt('Zwischenspeicher beschädigt');
-      return c;
-    },
-  };
-}
-
-/** Collects pieces into chunks of about [CHUNK] bytes and writes them; [commit] switches to them. */
-class ChunkWriter {
-  private readonly gen = Date.now() * 1000 + (genSeq++ % 1000);
-  private n = 0;
-  private chain: Promise<void> = Promise.resolve();
-  private pend: Uint8Array[] = [];
-  private pendLen = 0;
-
-  constructor(
-    private readonly large: LargeStore,
-    private readonly name: string,
-  ) {}
-
-  add(b: Uint8Array): void {
-    this.pend.push(b);
-    this.pendLen += b.length;
-    if (this.pendLen >= CHUNK) this.flush();
-  }
-
-  private flush(): void {
-    if (this.pendLen === 0) return;
-    const one = this.pend.length === 1 ? this.pend[0]! : null;
-    // A whole buffer is stored as it is; a view or several pieces are copied (IndexedDB stores the whole buffer).
-    let c: Uint8Array;
-    if (one && one.byteOffset === 0 && one.byteLength === one.buffer.byteLength) c = one;
-    else {
-      c = new Uint8Array(this.pendLen);
-      let off = 0;
-      for (const p of this.pend) {
-        c.set(p, off);
-        off += p.length;
-      }
-    }
-    this.pend = [];
-    this.pendLen = 0;
-    const key = chunkKey(this.name, this.gen, this.n++);
-    this.chain = this.chain.then(() => this.large.set(key, c));
-    this.chain.catch(() => {});
-  }
-
-  async commit(): Promise<void> {
-    this.flush();
-    await this.chain;
-    const old = await this.large.get<Manifest>(this.name);
-    await this.large.set(this.name, { gen: this.gen, n: this.n });
-    if (old && old.gen !== this.gen) await dropChunks(this.large, this.name, old);
-  }
-
-  async abort(): Promise<void> {
-    this.pend = [];
-    this.pendLen = 0;
-    await this.chain.catch(() => {});
-    await dropChunks(this.large, this.name, { gen: this.gen, n: this.n });
-  }
-}
-
-/** Gzips the downloaded bytes into [out] while they arrive. */
+/** Gzips the list into [out] while it arrives; [end] finishes the compression, the caller commits. */
 function gzipInto(out: ChunkWriter) {
   const cs = new CompressionStream('gzip');
   const w = cs.writable.getWriter();
@@ -260,16 +183,28 @@ function gzipInto(out: ChunkWriter) {
     write(b: Uint8Array) {
       w.write(b as Uint8Array<ArrayBuffer>).catch(() => {});
     },
-    async finish() {
+    async end() {
       await w.close();
       await reading;
-      await out.commit();
     },
     abort() {
       w.abort().catch(() => {});
       void out.abort();
     },
   };
+}
+
+/**
+ * A decoder when [charset] is not UTF-8: the stored whole list is UTF-8 text, as on Android
+ * (which writes the decoded lines through a UTF-8 writer), and is read back as UTF-8.
+ */
+function recoder(charset: string): TextDecoder | null {
+  try {
+    const dec = new TextDecoder(charset);
+    return dec.encoding === 'utf-8' ? null : dec;
+  } catch {
+    return null; // unknown label: read as UTF-8 (LinePump), so stored as it came
+  }
 }
 
 /** Charset from a Content-Type header; UTF-8 when none. */
@@ -343,27 +278,15 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     Object.assign(state, s);
     listeners.forEach((f) => f());
   };
+  /** A load or re-parse starts. */
+  const begin = (phase: string) =>
+    set({ loading: true, error: null, phase, bytesRead: 0, totalBytes: -1, done: false });
 
   // ---------------------------------------------------------------- saved playlists
 
-  async function cleanupStale(): Promise<void> {
-    // Chunks of a write that never finished (crash, power loss): Android deletes old .part/.tmp files.
-    const keys = await large.keys();
-    const gens = new Map<string, number>();
-    for (const k of keys) {
-      if (!k.startsWith('pl_') || k.includes('/')) continue;
-      const m = await large.get<Manifest>(k);
-      if (m && typeof m.gen === 'number') gens.set(k, m.gen);
-    }
-    for (const k of keys) {
-      const p = k.split('/');
-      if (p.length === 3 && k.startsWith('pl_') && gens.get(p[0]!) !== Number(p[1]))
-        await large.delete(k);
-    }
-  }
-
   async function ensureOnce(): Promise<void> {
-    await cleanupStale().catch(() => {});
+    // Chunks of a write that never finished (crash, power loss): Android deletes old .part/.tmp files.
+    await dropUnfinished(large, 'pl_').catch(() => {});
     const p = prefs();
     // The encrypted version first; an old plain-text one is adopted and replaced.
     const enc = p.getString('lists_enc');
@@ -467,7 +390,11 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   async function writeCacheOf(u: string, l: Loaded): Promise<void> {
     const w = new ChunkWriter(large, binName(u));
     try {
-      for (const c of writeCache(u, l.items, l.epg, l.order, l.counts, l.bytes, l.hidden)) w.add(c);
+      // One chunk at a time, so the whole cache is never in memory next to the list
+      for (const c of writeCache(u, l.items, l.epg, l.order, l.counts, l.bytes, l.hidden)) {
+        w.add(c);
+        await w.written();
+      }
       await w.commit();
     } catch {
       await w.abort().catch(() => {}); // like Android: no cache, the list loads from the network next time
@@ -521,14 +448,16 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     set({});
   }
 
-  /** One download, parsed while it arrives; [gzOut] gets the gzipped whole list. */
+  /** One download, parsed while it arrives; [gzOut] gets the gzipped whole list, committed by the caller. */
   async function downloadAndParse(
     u: string,
     hidden: ReadonlySet<string>,
     gzOut: ChunkWriter | null,
-  ): Promise<ParsedPlaylist> {
+  ): Promise<Downloaded> {
     const parser = d.parser(hidden, guard);
     let pump = null as LinePump | null;
+    let recode = null as TextDecoder | null;
+    const utf8 = new TextEncoder();
     let total = -1;
     let read = 0;
     let tail = new Uint8Array(0);
@@ -553,20 +482,21 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         onHead: (h) => {
           if (h.status < 200 || h.status > 299)
             throw new PlaylistError(PlaylistLogic.httpError(h.status));
-          const p = new LinePump((l) => parser.line(l), charsetOf(h.headers['content-type']));
-          pump = p;
+          const cs = charsetOf(h.headers['content-type']);
+          pump = new LinePump((l) => parser.line(l), cs);
+          recode = recoder(cs);
           set({ phase: 'Playlist wird heruntergeladen …' });
         },
         onChunk: (b) => {
           pump!.push(b);
-          gz?.write(b);
+          gz?.write(recode ? utf8.encode(recode.decode(b, { stream: true })) : b);
           read += b.length;
           // The last 4 KB, for the cut-off check of a list without a size
-          const t2 = new Uint8Array(Math.min(4096, tail.length + b.length));
-          const fromB = Math.min(b.length, t2.length);
-          t2.set(tail.subarray(tail.length - (t2.length - fromB)));
-          t2.set(b.subarray(b.length - fromB), t2.length - fromB);
-          tail = t2;
+          const last = new Uint8Array(Math.min(4096, tail.length + b.length));
+          const fromB = Math.min(b.length, last.length);
+          last.set(tail.subarray(tail.length - (last.length - fromB)));
+          last.set(b.subarray(b.length - fromB), last.length - fromB);
+          tail = last;
         },
         onProgress: (r, tot) => {
           total = tot;
@@ -585,8 +515,9 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         throw new IncompleteDownload();
       pump!.end();
       const parsed = parser.end();
-      await gz?.finish();
-      return parsed;
+      if (gz && recode) gz.write(utf8.encode(recode.decode()));
+      await gz?.end();
+      return { parsed, gz: gzOut };
     } catch (e) {
       gz?.abort();
       throw e;
@@ -596,10 +527,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   }
 
   /** Download with two more tries on a lost connection (each from the start). */
-  async function downloadWithRetry(
-    u: string,
-    hidden: ReadonlySet<string>,
-  ): Promise<ParsedPlaylist> {
+  async function downloadWithRetry(u: string, hidden: ReadonlySet<string>): Promise<Downloaded> {
     let last: unknown = null;
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       try {
@@ -664,9 +592,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         [...hidden].every((h) => LangTagLogic.PSEUDO.has(h)) &&
         (bin?.length ?? 0) * CHUNK > budget();
       if (!legacyTooBig && (head.hidden === null || setEq(head.hidden, hidden))) {
-        const cached = await readCacheOf(u, hidden, () => {
-          if (cancelled) throw abortError();
-        });
+        const cached = await readCacheOf(u, hidden, guard);
         if (cached && cached.counts.size > 0) {
           show({
             url: u,
@@ -723,44 +649,36 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     await writePending(null);
   }
 
-  async function loadInner(
-    url: string,
-    save: boolean,
-    skipNetworkWhenCached: boolean,
-    resumed: boolean,
-    startup: boolean,
-  ): Promise<boolean> {
+  async function loadInner(url: string, o: LoadOptions): Promise<boolean> {
     await init();
+    const save = o.save ?? false;
     // shortcut: only trimmed; T-020 ports `PlaylistLogic.normalizeUrl` and calls it here.
     const u = url.trim();
-    set({
-      loading: true,
-      error: null,
-      phase: 'Gespeicherte Playlist wird gelesen …',
-      bytesRead: 0,
-      totalBytes: -1,
-      done: false,
-    });
+    begin('Gespeicherte Playlist wird gelesen …');
     if (save) {
       const prev = await pending();
-      await writePending(LoadLogic.started(prev, u, resumed));
+      await writePending(LoadLogic.started(prev, u, o.resumed ?? false));
     }
     // shortcut: `askNext`/forceAsk is remembered but nothing asks yet; the language question comes with T-024.
     const hidden = hiddenLangs();
     let usedCache = false;
-    if (loaded === null) usedCache = (await fromLocal(u, hidden, skipNetworkWhenCached)) === 'ok';
-    if (usedCache && skipNetworkWhenCached) {
-      if (save) await finishSave(u);
-      return true;
-    }
-    // The stored list is on screen: refresh a few seconds later, so the first screens are not slowed down
-    const wait = refreshDelayMs(usedCache, !startup);
-    if (wait > 0) await sleep(wait);
-    set({ error: null });
-    const before = loaded ? sig(loaded.items) : null;
     try {
-      const parsed = await downloadWithRetry(u, hidden);
-      if (parsed.counts.size === 0) throw new PlaylistError(MSG_EMPTY);
+      if (loaded === null)
+        usedCache = (await fromLocal(u, hidden, o.skipNetworkWhenCached ?? false)) === 'ok';
+      if (usedCache && o.skipNetworkWhenCached) {
+        if (save) await finishSave(u);
+        return true;
+      }
+      // The stored list is on screen: refresh a few seconds later, so the first screens are not slowed down
+      const wait = refreshDelayMs(usedCache, !o.startup);
+      if (wait > 0) await sleep(wait);
+      set({ error: null });
+      const before = loaded ? sig(loaded.items) : null;
+      const { parsed, gz } = await downloadWithRetry(u, hidden);
+      if (parsed.counts.size === 0) {
+        void gz?.abort();
+        throw new PlaylistError(MSG_EMPTY);
+      }
       set({ done: true, phase: 'Playlist wird gespeichert …' });
       const l: Loaded = {
         url: u,
@@ -774,6 +692,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       };
       await writeCacheOf(u, l);
       saveTypeCounts(u, l.items);
+      // The stored whole list is replaced only now, after the cache (Android `commitGz`)
+      await gz?.commit().catch(() => gz.abort());
       if (before !== sig(l.items) || !usedCache || !loaded || !setEq(hidden, loaded.hidden))
         show(l);
       else loaded = { ...l, items: loaded.items };
@@ -796,31 +716,13 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     }
   }
 
-  /**
-   * Loads a playlist. [save] = newly added (adopted into the list only on success, remembered
-   * before), [resumed] = continued automatically, [startup] = the silent start refresh.
-   * Resolves false on failure; the message is in [state].
-   */
-  async function load(
-    url: string,
-    o: {
-      save?: boolean;
-      skipNetworkWhenCached?: boolean;
-      resumed?: boolean;
-      startup?: boolean;
-    } = {},
-  ): Promise<boolean> {
+  /** Loads a playlist ([LoadOptions]). Resolves false on failure; the message is in [state]. */
+  async function load(url: string, o: LoadOptions = {}): Promise<boolean> {
     if (busy) return loaded !== null;
     busy = true;
     cancelled = false;
     try {
-      return await loadInner(
-        url,
-        o.save ?? false,
-        o.skipNetworkWhenCached ?? false,
-        o.resumed ?? false,
-        o.startup ?? false,
-      );
+      return await loadInner(url, o);
     } finally {
       busy = false;
       set({ loading: false });
@@ -918,14 +820,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       busy = true;
       cancelled = false;
       try {
-        set({
-          loading: true,
-          error: null,
-          phase: 'Sprachauswahl wird angewendet …',
-          bytesRead: 0,
-          totalBytes: -1,
-          done: false,
-        });
+        begin('Sprachauswahl wird angewendet …');
         const prev = loaded?.hidden ?? new Set<string>();
         // Little memory free: release the old list first, so old and new are never in memory at once
         const h = heapOf();

@@ -13,6 +13,9 @@ import {
 // `LoadLogicTest.kt` (1.4.8 `f4a0360`). Android builds the items with `M3uParser` (T-020); here
 // they are written out as the parser returns them for the same list.
 
+/** All chunks the writer hands out. */
+const write = (...a: Parameters<typeof writeCache>) => [...writeCache(...a)];
+
 const source = (chunks: Uint8Array[]): ChunkSource => ({
   length: chunks.length,
   get: (i) => Promise.resolve(chunks[i]!),
@@ -96,7 +99,7 @@ const items: Item[] = [
 
 /** Writes and reads back; a small chunk size makes values cross chunk borders. */
 async function roundTrip(hidden: Set<string>, chunkSize?: number) {
-  const chunks = writeCache(
+  const chunks = write(
     'http://x/get.php',
     items,
     ['http://epg'],
@@ -152,7 +155,7 @@ describe('PlaylistCacheIO', () => {
   });
 
   it('another address or version gives null', async () => {
-    const chunks = writeCache('http://a', items, [], new Map());
+    const chunks = write('http://a', items, [], new Map());
     expect(await readCache(source(chunks), 'http://b', new Set())).toBeNull();
     const bad = dataOut();
     bad.int(99);
@@ -160,7 +163,7 @@ describe('PlaylistCacheIO', () => {
   });
 
   it('a cut cache is corrupt', async () => {
-    const [all] = writeCache('http://a', items, [], new Map(), null, new Map(), new Set(), 1 << 20);
+    const [all] = write('http://a', items, [], new Map(), null, new Map(), new Set(), 1 << 20);
     const cut = all!.slice(0, all!.length - 3);
     await expect(readCache(source([cut]), 'http://a', new Set())).rejects.toBeInstanceOf(
       CacheCorrupt,
@@ -238,7 +241,7 @@ describe('PlaylistCacheIO', () => {
       group: 'G',
     });
     const c = (await readCache(
-      source(writeCache('http://a', [dated, plain], [], new Map())),
+      source(write('http://a', [dated, plain], [], new Map())),
       'http://a',
       new Set(),
     ))!;
@@ -261,7 +264,7 @@ describe('PlaylistCacheIO', () => {
       ['en', 5_000_000_000],
       ['?', 90],
     ]);
-    const chunks = writeCache(
+    const chunks = write(
       'http://a',
       shown,
       ['http://epg'],
@@ -295,7 +298,7 @@ describe('PlaylistCacheIO', () => {
     );
     let calls = 0;
     const read = readCache(
-      source(writeCache('http://a', many, [], new Map(), null, new Map(), new Set(), 4096)),
+      source(write('http://a', many, [], new Map(), null, new Map(), new Set(), 4096)),
       'http://a',
       new Set(),
       () => {

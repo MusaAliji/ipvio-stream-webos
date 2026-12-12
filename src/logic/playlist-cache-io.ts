@@ -39,12 +39,13 @@ export interface ChunkSource {
 /** Android's message "Zwischenspeicher beschädigt": the stored cache cannot be read. */
 export class CacheCorrupt extends Error {}
 
-const corrupt = () => new CacheCorrupt('Zwischenspeicher beschädigt');
+export const corrupt = () => new CacheCorrupt('Zwischenspeicher beschädigt');
 
 // ------------------------------------------------------------------ writing
 
 class Out {
-  readonly chunks: Uint8Array[] = [];
+  /** Full chunks not yet handed out. */
+  chunks: Uint8Array[] = [];
   private buf: Uint8Array;
   private pos = 0;
   private readonly enc = new TextEncoder();
@@ -85,9 +86,12 @@ class Out {
     this.bytes(b);
   }
 
-  end(): Uint8Array[] {
-    if (this.pos > 0) this.chunks.push(this.buf.slice(0, this.pos));
-    return this.chunks;
+  /** The full chunks so far; with [last] also the rest. */
+  take(last = false): Uint8Array[] {
+    if (last && this.pos > 0) this.chunks.push(this.buf.slice(0, this.pos));
+    const out = this.chunks;
+    this.chunks = [];
+    return out;
   }
 }
 
@@ -121,10 +125,11 @@ function writeItem(o: Out, i: Item): void {
 }
 
 /**
- * Writes version 6 as chunks of [chunkSize] bytes. [list] = the shown entries; [counts]/[bytes]
+ * Writes version 6, handing out each chunk of [chunkSize] bytes as soon as it is full, so the
+ * caller can store it before the next one is built. [list] = the shown entries; [counts]/[bytes]
  * describe the whole list. Without [counts] they are counted from [list] (which then holds everything).
  */
-export function writeCache(
+export function* writeCache(
   url: string,
   list: readonly Item[],
   epg: readonly string[],
@@ -133,7 +138,7 @@ export function writeCache(
   bytes: ReadonlyMap<string, number> = new Map(),
   hidden: ReadonlySet<string> = new Set(),
   chunkSize: number = CHUNK,
-): Uint8Array[] {
+): Generator<Uint8Array> {
   const o = new Out(chunkSize);
   o.int(CACHE_VERSION);
   o.str(url.trim());
@@ -162,8 +167,11 @@ export function writeCache(
     o.long(v);
   }
   o.int(list.length);
-  for (const i of list) writeItem(o, i);
-  return o.end();
+  for (const i of list) {
+    writeItem(o, i);
+    if (o.chunks.length > 0) yield* o.take();
+  }
+  yield* o.take(true);
 }
 
 // ------------------------------------------------------------------ reading

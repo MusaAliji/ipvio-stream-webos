@@ -93,4 +93,13 @@ Low.
 
 - PC: typecheck, lint, Vitest (70 files, 649 tests), `npm run package` pass.
 - `Field` and the screens have no automated test (no DOM test environment; adding one is a dependency change): checked on the device only.
-- 55UR80: **not run** (device steps above). Emulator: **not run**.
+- 55UR80 (webOS 25, 2026-12-12, build `eae9c60`, agent via `ares-inspect`: remote keys sent to the page as `keydown`/`keyup`, buttons pressed through the pointer path, test lists from a PC server):
+  1. Pass: without saved playlists the app starts on the add screen (English), focus on "M3U link", no "Cancel".
+  2. Pass: Down highlights the field without the keyboard; OK starts editing and webOS reports the system keyboard shown (`keyboardStateChange` true); Enter (Done) ends editing, the keyboard hides (false), the text stays, focus stays on the field, the keyboard does not open again; Back sent to the page ends editing the same way and the app stays.
+  3. Pass: "Add" shows the loading screen (all phases), the list loads in 2.6 s and the screen closes.
+  4. Pass: "Add playlist" offers "Cancel", Back leaves; a second list is added and becomes the main list. Xtream: an invalid backup address gives "Invalid backup server: enter an address like http://server.tld:8080."; "+ Backup server" adds a field.
+  5. Pass: the edit window opens with focus on the name (not editing); rename and "Live TV only" apply, the row shows the new name at once, `ipvio_plmode` saved; "Make main list" shows the loading screen and reads the cache (no request); "Delete" asks "Really? OK to confirm", the second press removes it and the new main list is fetched again (as Android's `load(ctx, u, false)`); deleting the last opens the add screen without "Cancel".
+  6. Pass: the password is masked, "Show password" shows it; Down from an editing field moves one step (to "Show password"), Up one step (to the server field).
+- **Not checked on the device:** keys pressed on the real remote while the system keyboard is open (its own Back and Done reach the keyboard first; LG's docs do not say whether the page then gets them), and the 1.5 s close after the keyboard hides itself. The maintainer checks these with the remote.
+- Emulator: **not run**.
+- TV state: `ipvio` restored to its state before the run, `ipvio_plmode` removed, test playlists deleted in the app (their caches with them; `cnt_`/`ua_native_` entries of deleted lists stay, as on Android, and were removed with the restore).

@@ -18,6 +18,10 @@ Port the metadata client and cache (`meta3/` into IndexedDB): TMDB details, post
 
 - `Item.mk` is not ported (`src/logic/models.ts`); `CoreLogicTest.item_cacheSchluesselBleibtBeiCopy` waits for it. `PlaylistLogic.firstPerKey` is ported for the rows.
 
+## Notes from T-021
+
+- `ProviderLogic` is ported (`src/logic/provider-logic.ts`) without `sameName`, which needs `MatchLogic`: add it here with `ProviderLogicTest.titelVergleich`. Port `ProviderInfo.kt` (film and series details from the provider's `get_vod_info` and `get_series`) here too; `get_series` is large, so read it with `createJsonListReader` (`src/logic/json-list-reader.ts`) and keep the backdrop list, which `flat` cuts to its first value.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Meta.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Meta.kt)

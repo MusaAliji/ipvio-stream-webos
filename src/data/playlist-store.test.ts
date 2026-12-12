@@ -13,6 +13,7 @@ import {
   type PlaylistStoreDeps,
 } from './playlist-store';
 import { javaHashCode } from './java-hash';
+import { ANSWERS, type Answer, provider } from './fake-provider.test-util';
 import { createM3uParser } from './m3u-parser';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
@@ -21,6 +22,8 @@ import type { Secrets } from './secrets';
 // has no test for the store; the M3U parser is T-020, so a line parser "KIND|lang|title|url" stands in.
 
 const URL_A = 'http://h/get.php?username=u&password=p';
+/** Not an Xtream login: no API fallback. */
+const URL_M = 'http://h/list.m3u';
 const LIST =
   [
     '#EXTM3U',
@@ -69,9 +72,12 @@ interface Reply {
   hang?: boolean;
 }
 
-function network(replies: Reply[]) {
+/** [replies] answer the list requests in turn; player_api.php goes to [api] (a fake provider, default all 404). */
+function network(replies: Reply[], api: Record<string, Answer | Answer[]> = {}) {
   const calls: HttpRequest[] = [];
+  const prov = provider(api);
   const stream = (req: HttpRequest, sink: HttpSink) => {
+    if (req.url.includes('/player_api.php')) return prov.stream(req, sink);
     calls.push(req);
     const r = replies.shift() ?? { error: new Error('offline') };
     let cancel = () => {};
@@ -101,7 +107,7 @@ function network(replies: Reply[]) {
     })();
     return { done, cancel: () => cancel() };
   };
-  return { stream, calls };
+  return { stream, calls, api: prov };
 }
 
 interface Env {
@@ -109,9 +115,12 @@ interface Env {
   large: LargeStore;
 }
 
-function make(replies: Reply[], o: Partial<PlaylistStoreDeps> & { env?: Env } = {}) {
+function make(
+  replies: Reply[],
+  o: Partial<PlaylistStoreDeps> & { env?: Env; api?: Record<string, Answer | Answer[]> } = {},
+) {
   const env = o.env ?? { prefs: memoryStore(), large: memoryLargeStore() };
-  const net = network(replies);
+  const net = network(replies, o.api);
   const reports: string[] = [];
   const store = createPlaylistStore({
     prefs: env.prefs,
@@ -204,15 +213,15 @@ describe('playlist store', () => {
     expect(titles(store.loaded?.items).length).toBe(4);
   });
 
-  it('a cut-off download is never stored', async () => {
+  it('a cut-off download is retried and never stored', async () => {
     const short = make([1, 2, 3].map(() => ({ body: LIST, length: LIST.length + 10 })));
-    expect(await short.store.load(URL_A, { save: true })).toBe(false);
+    expect(await short.store.load(URL_M, { save: true })).toBe(false);
     expect(short.store.state.error).toBe(MSG_INCOMPLETE);
     expect(short.net.calls.length).toBe(3);
-    expect(await short.store.readHeader(URL_A)).toBeNull();
+    expect(await short.store.readHeader(URL_M)).toBeNull();
     // without a size: the end shows the cut (an entry without its address)
     const cut = make([1, 2, 3].map(() => ({ body: LIST + '#EXTINF:-1,X\n', length: -1 })));
-    expect(await cut.store.load(URL_A)).toBe(false);
+    expect(await cut.store.load(URL_M)).toBe(false);
     expect(cut.store.state.error).toBe(MSG_INCOMPLETE);
   });
 
@@ -230,7 +239,9 @@ describe('playlist store', () => {
   });
 
   it('stops on the shown bytes when the heap reading is frozen (webOS 25)', async () => {
-    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const big =
+      '#EXTM3U\n' +
+      Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
     // budget 40,000 bytes; 2,000 lines are about 48,000
     const frozen = () => ({ used: 10_000_000, limit: 65_000 });
     const { store } = make([{ body: big }], { heap: frozen });
@@ -240,7 +251,9 @@ describe('playlist store', () => {
 
   it('a cache too big for the budget is not read', async () => {
     // long enough for the guard to run on the stored whole list too
-    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const big =
+      '#EXTM3U\n' +
+      Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
     const first = make([{ body: big }]);
     await first.store.load(URL_A, { save: true });
     const small = make([], { env: first.env, heap: () => ({ used: 0, limit: 65_000 }) });
@@ -274,7 +287,9 @@ describe('playlist store', () => {
 
   it('cancel while the cache is read resolves with the cancel message', async () => {
     // The guard runs every 2,000 entries
-    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const big =
+      '#EXTM3U\n' +
+      Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
     const first = make([{ body: big }]);
     await first.store.load(URL_A, { save: true });
     let open = () => {};
@@ -392,5 +407,126 @@ http://h.tv/movie/u/p/3.mkv
     expect(await store.load(URL_A, { save: true })).toBe(false);
     expect(store.state.error).toBe('Server nicht gefunden. Adresse und Internetverbindung prüfen.');
     expect(net.calls).toHaveLength(1);
+  });
+});
+
+describe('playlist store with an Xtream login', () => {
+  const M3U = '#EXTM3U\n#EXTINF:-1 group-title="DE | TV",Das Erste\nhttp://h/live/u/p/1.ts\n';
+  const API_TITLES = ['Das Erste', 'ZDF', 'Dune', 'Dark'];
+  const xt = (replies: Reply[], api: Record<string, Answer | Answer[]>, env?: Env) =>
+    make(replies, { parser: createM3uParser, api, env });
+  const marker = `xt_api_${keyOf(URL_A)}`;
+
+  it('get.php refused: the list comes from the API, and the login keeps using it', async () => {
+    const first = xt([{ status: 884 }], ANSWERS);
+    expect(await first.store.load(URL_A, { save: true })).toBe(true);
+    expect(titles(first.store.loaded?.items)).toEqual(API_TITLES);
+    expect(first.store.loaded!.items[3]!.episodes[0]!.url).toBe('http://h/series/u/p/44.xtser');
+    expect(first.prefs().getBoolean(marker, false)).toBe(true);
+    // The provider's category order
+    expect(first.store.loaded!.order).toEqual(
+      new Map([
+        ['Filme', 0],
+        ['DE | TV', 0],
+      ]),
+    );
+    const again = xt([], ANSWERS, first.env);
+    expect(await again.store.load(URL_A)).toBe(true);
+    expect(again.net.calls).toEqual([]);
+    expect(titles(again.store.loaded?.items)).toEqual(API_TITLES);
+  });
+
+  it('a get.php answer that is no list, or a cut one, goes to the API at once', async () => {
+    const html = xt([{ body: '<html>884</html>' }], ANSWERS);
+    expect(await html.store.load(URL_A)).toBe(true);
+    expect(titles(html.store.loaded?.items)).toEqual(API_TITLES);
+    const cut = xt([{ body: M3U, length: M3U.length + 10 }], ANSWERS);
+    expect(await cut.store.load(URL_A)).toBe(true);
+    expect(cut.net.calls).toHaveLength(1);
+    expect(titles(cut.store.loaded?.items)).toEqual(API_TITLES);
+  });
+
+  it('when the API fails too the get.php error is shown, a refused login instead', async () => {
+    const both = xt([{ status: 404 }], {});
+    expect(await both.store.load(URL_A)).toBe(false);
+    expect(both.store.state.error).toBe('Playlist nicht gefunden (404). Adresse prüfen.');
+    expect(both.prefs().getBoolean(marker, false)).toBe(false);
+    const refused = xt([{ status: 404 }], { '': { body: '{"user_info": {"auth": 0}}' } });
+    expect(await refused.store.load(URL_A)).toBe(false);
+    expect(refused.store.state.error).toBe(
+      'Zugang abgelehnt. Benutzername, Passwort oder Abo prüfen.',
+    );
+  });
+
+  it('an incomplete API list drops the marker and loads get.php once', async () => {
+    const env = { prefs: memoryStore(), large: memoryLargeStore() };
+    openPrefs(env.prefs, 'ipvio', 0).edit().putBoolean(marker, true).apply();
+    const r = xt([{ body: M3U }], { ...ANSWERS, get_vod_streams: { body: '{}' } }, env);
+    expect(await r.store.load(URL_A)).toBe(true);
+    expect(titles(r.store.loaded?.items)).toEqual(['Das Erste']);
+    expect(r.prefs().getBoolean(marker, false)).toBe(false);
+  });
+
+  it('a get.php list without a size that lacks most live categories is loaded from the API', async () => {
+    const cats = ['DE | TV', 'AT', 'CH', 'UK', 'US', 'FR'].map(
+      (n, i) => `{"category_id": "${i + 1}", "category_name": "${n}"}`,
+    );
+    const api = { ...ANSWERS, get_live_categories: { body: `[${cats.join(',')}]` } };
+    const unsized = xt([{ body: M3U, length: -1 }], api);
+    expect(await unsized.store.load(URL_A)).toBe(true);
+    expect(titles(unsized.store.loaded?.items)).toEqual(API_TITLES);
+    // With a known size the list is taken as it is
+    const sized = xt([{ body: M3U }], api);
+    expect(await sized.store.load(URL_A)).toBe(true);
+    expect(titles(sized.store.loaded?.items)).toEqual(['Das Erste']);
+  });
+
+  it('progress keeps growing while the list is built from the API', async () => {
+    const many = (n: number, f: (i: number) => string) =>
+      `[${Array.from({ length: n }, (_, i) => f(i)).join(',')}]`;
+    const api = {
+      ...ANSWERS,
+      get_live_streams: {
+        body: many(3000, (i) => `{"stream_id": ${i}, "name": "Sender ${i}", "category_id": "1"}`),
+      },
+      get_vod_streams: {
+        body: many(3000, (i) => `{"stream_id": ${i}, "name": "Film ${i}", "category_id": "5"}`),
+      },
+    };
+    const r = xt([{ status: 884 }], api);
+    const seen: number[] = [];
+    const phases = new Set<string>();
+    r.store.subscribe(() => {
+      seen.push(r.store.state.bytesRead);
+      phases.add(r.store.state.phase);
+    });
+    expect(await r.store.load(URL_A)).toBe(true);
+    expect(r.store.loaded!.items).toHaveLength(6001);
+    const during = seen.slice(seen.lastIndexOf(0)).filter((b) => b > 0);
+    expect(during.length).toBeGreaterThan(3);
+    for (let i = 1; i < during.length; i++)
+      expect(during[i]).toBeGreaterThanOrEqual(during[i - 1]!);
+    expect(phases).toContain('Sender werden geladen …');
+    expect(phases).toContain('Filme werden geladen …');
+    expect(phases).toContain('Serien werden geladen …');
+  });
+
+  it('a list from the API is stored whole, so another language selection needs no network', async () => {
+    const r = xt([{ status: 884 }], ANSWERS);
+    await r.store.load(URL_A, { save: true });
+    hideLangs(r.env, 'de');
+    expect(await r.store.reapplyLanguages()).toBe(true);
+    expect(titles(r.store.loaded?.items)).toEqual(['Dune', 'Dark']);
+  });
+
+  it('cancel stops the API requests', async () => {
+    const r = xt([{ status: 884 }], { ...ANSWERS, get_live_streams: { hang: true } });
+    const loading = r.store.load(URL_A, { save: true });
+    await new Promise((res) => setTimeout(res, 10));
+    expect(r.net.api.open()).toBeGreaterThan(0);
+    r.store.cancel();
+    expect(await loading).toBe(false);
+    expect(r.store.state.error).toBe(MSG_CANCEL);
+    expect(r.net.api.open()).toBe(0);
   });
 });

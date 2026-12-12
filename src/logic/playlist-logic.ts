@@ -44,7 +44,7 @@ const outOfMemory = (e: Error) => e.name === 'RangeError' && OUT_OF_MEMORY.test(
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Java `URLEncoder.encode(s, "UTF-8")`: space as "+", only `. - * _` kept. */
-const enc = (s: string) =>
+export const urlEncode = (s: string): string =>
   encodeURIComponent(s)
     .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
     .replace(/%20/g, '+');
@@ -91,7 +91,7 @@ export const PlaylistLogic = {
     if (h === '' || u === '' || p === '') return null;
     if (!/^https?:\/\//i.test(h)) h = `http://${h}`;
     if (PlaylistLogic.normalizeUrl(h) === null) return null;
-    return `${h}/get.php?username=${enc(u)}&password=${enc(p)}&type=m3u_plus&output=ts`;
+    return `${h}/get.php?username=${urlEncode(u)}&password=${urlEncode(p)}&type=m3u_plus&output=ts`;
   },
 
   httpError(code: number): string {

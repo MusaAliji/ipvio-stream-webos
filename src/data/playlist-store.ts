@@ -13,6 +13,7 @@ import {
 import { PlaylistCountLogic, type TypeCounts } from '../logic/playlist-count-logic';
 import { PlaylistError, PlaylistLogic } from '../logic/playlist-logic';
 import { refreshDelayMs } from '../logic/startup-logic';
+import { type Acct, XtreamLogic } from '../logic/xtream-logic';
 import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
 import type { LargeStore } from '../platform/large-store';
 import { type Heap, heap as jsHeap } from '../platform/memory';
@@ -23,6 +24,7 @@ import { javaHashCode } from './java-hash';
 import { uaFor } from './playlist-ua';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
+import { createXtreamApi, type XtreamApi } from './xtream-api';
 
 /**
  * Saved playlists, loading and the cache: Android `PlaylistStore.kt` (1.4.8 `f4a0360`).
@@ -38,7 +40,8 @@ import type { Secrets } from './secrets';
  * Both live in IndexedDB as chunked files (`src/data/chunk-file.ts`).
  *
  * The parser comes in through [PlaylistStoreDeps.parser] (the app passes the M3U parser,
- * `src/data/m3u-parser.ts`). Not here yet: the Xtream API, category order and cut-list check (T-021); backup servers (T-022); several
+ * `src/data/m3u-parser.ts`). An Xtream login whose get.php fails, is no list or arrives cut off
+ * loads through player_api.php instead (`src/data/xtream-api.ts`). Not here yet: backup servers (T-022); several
  * playlists, sublists and content modes (T-023); the language question and `askRequested` (T-024);
  * read-ahead at start and the refresh plans (T-025); demo mode (T-026); Stalker (T-061).
  */
@@ -103,6 +106,10 @@ export interface LoadOptions {
 interface Downloaded {
   parsed: ParsedPlaylist;
   gz: ChunkWriter | null;
+  /** The size was not announced (then an Xtream list is checked against its categories). */
+  unsized: boolean;
+  /** Normalised group names of an Xtream get.php list (`LoadLogic.normGroup`), else null. */
+  groups: Set<string> | null;
 }
 
 export interface PlaylistStoreDeps {
@@ -131,6 +138,7 @@ export const MSG_INCOMPLETE =
   'Die Playlist kam nur unvollständig an. Bitte später erneut versuchen.';
 const MSG_NO_DATA = 'Der Server hat keine Daten geliefert.';
 const MSG_EMPTY = 'Keine Sender in der Playlist gefunden.';
+const MSG_INVALID = 'Der Server hat keine gültige Playlist geliefert.';
 
 const READ_TIMEOUT_MS = 120_000; // Android `Net.withTimeouts(20, 120)`
 const ATTEMPTS = 3;
@@ -138,11 +146,19 @@ const RETRY_WAIT_MS = 3000;
 /** The guard stops parsing when the JS heap is this full (Android `heapTight(0.85)`). */
 const HEAP_STOP = 0.85;
 const XTREAM = /^(https?:\/\/[^/]+)\/get\.php\?.*?username=([^&]+).*?password=([^&]+)/;
+/** Android `PlaylistStore.UA`, sent for the category requests. */
+const BROWSER_UA =
+  'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+/** Progress of a list built from the API is shown every 64 K. */
+const SHOW_EVERY = 65_536;
+const CATEGORY_ACTIONS = ['get_vod_categories', 'get_series_categories', 'get_live_categories'];
 
 /** Android `PlaylistStore.key`: hash of the trimmed address. */
 export const keyOf = (url: string): number => javaHashCode(url.trim());
 const binName = (u: string) => `pl_${keyOf(u)}.bin`;
 const gzName = (u: string) => `pl_${keyOf(u)}.m3u.gz`;
+/** Android `apiKey`: this login loads through player_api.php, get.php failed before. */
+const apiKey = (u: string) => `xt_api_${keyOf(u)}`;
 
 /** Download stopped before the end: retried like a lost connection, never stored. */
 class IncompleteDownload extends Error {}
@@ -249,6 +265,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   let cancelled = false;
   let askNext = false;
   let transfer: HttpTransfer | null = null;
+  let xapi: XtreamApi | null = null;
   const state: LoadState = {
     loading: false,
     phase: '',
@@ -440,13 +457,32 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     set({});
   }
 
-  /** One download, parsed while it arrives; [gzOut] gets the gzipped whole list, committed by the caller. */
+  /**
+   * One download, parsed while it arrives; [gzOut] gets the gzipped whole list, committed by the
+   * caller. An Xtream get.php list ([xtream]) must start like M3U (else the API is tried, Android
+   * `looksLikeM3u` on the downloaded file) and its group names are collected for the cut-list check.
+   */
   async function downloadAndParse(
     u: string,
     hidden: ReadonlySet<string>,
     gzOut: ChunkWriter | null,
+    xtream = false,
   ): Promise<Downloaded> {
     const parser = d.parser(hidden, guard);
+    const groups = xtream ? new Set<string>() : null;
+    let head = !xtream;
+    const line = (l: string) => {
+      if (!head) {
+        if (/^[\uFEFF \t]*$/.test(l)) return;
+        if (!XtreamLogic.looksLikeM3u(l)) throw new PlaylistError(MSG_INVALID);
+        head = true;
+      }
+      if (groups && l.startsWith('#EXTINF')) {
+        const g = LoadLogic.groupTitle(l);
+        if (g !== null) groups.add(LoadLogic.normGroup(g));
+      }
+      parser.line(l);
+    };
     let pump = null as LinePump | null;
     let recode = null as TextDecoder | null;
     const utf8 = new TextEncoder();
@@ -475,7 +511,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
           if (h.status < 200 || h.status > 299)
             throw new PlaylistError(PlaylistLogic.httpError(h.status));
           const cs = charsetOf(h.headers['content-type']);
-          pump = new LinePump((l) => parser.line(l), cs);
+          pump = new LinePump(line, cs);
           recode = recoder(cs);
           set({ phase: 'Playlist wird heruntergeladen …' });
         },
@@ -506,10 +542,11 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       if (total <= 0 && LoadLogic.tailLooksCut(String.fromCharCode(...tail)))
         throw new IncompleteDownload();
       pump!.end();
+      if (!head) throw new PlaylistError(MSG_INVALID);
       const parsed = parser.end();
       if (gz && recode) gz.write(utf8.encode(recode.decode()));
       await gz?.end();
-      return { parsed, gz: gzOut };
+      return { parsed, gz: gzOut, unsized: total <= 0, groups };
     } catch (e) {
       gz?.abort();
       throw e;
@@ -518,12 +555,203 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     }
   }
 
+  const gzWriter = (u: string) => (gzip ? new ChunkWriter(large, gzName(u)) : null);
+  const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
+
+  /**
+   * Android `download`: an Xtream login tries get.php first; when that fails, is no list or
+   * arrives cut off, the list is built from player_api.php, and that is remembered for the login.
+   */
+  async function download(u: string, hidden: ReadonlySet<string>): Promise<Downloaded> {
+    const acct = XtreamLogic.fromUrl(u);
+    if (acct === null) return downloadAndParse(u, hidden, gzWriter(u));
+    if (prefs().getBoolean(apiKey(u), false)) return apiOrList(u, acct, hidden);
+    let got: Downloaded;
+    try {
+      got = await downloadAndParse(u, hidden, gzWriter(u), true);
+    } catch (e) {
+      if (e instanceof PlaylistError) return apiInstead(u, acct, hidden, e);
+      // A cut get.php: the API sends JSON, where a cut always fails instead of looking like a short list
+      if (e instanceof IncompleteDownload)
+        return apiInstead(u, acct, hidden, new PlaylistError(MSG_INCOMPLETE));
+      throw e;
+    }
+    if (got.unsized && (await missesCategories(acct, got.groups!))) {
+      void got.gz?.abort();
+      return apiInstead(u, acct, hidden, new PlaylistError(MSG_INCOMPLETE));
+    }
+    if (cancelled) {
+      void got.gz?.abort();
+      throw abortError();
+    }
+    return got;
+  }
+
+  /**
+   * The API is the known-good path for this login. If it delivers an incomplete list (no films
+   * although the provider has film categories), the marker goes and get.php is tried once.
+   */
+  async function apiOrList(
+    u: string,
+    acct: Acct,
+    hidden: ReadonlySet<string>,
+  ): Promise<Downloaded> {
+    try {
+      return await downloadApi(u, acct, hidden);
+    } catch (e) {
+      if (!(e instanceof PlaylistError) || !e.incomplete) throw e;
+      prefs().edit().remove(apiKey(u)).apply();
+      return downloadAndParse(u, hidden, gzWriter(u));
+    }
+  }
+
+  /** get.php failed: load through the API and remember that. If it fails too, the clearer error counts. */
+  async function apiInstead(
+    u: string,
+    acct: Acct,
+    hidden: ReadonlySet<string>,
+    first: PlaylistError,
+  ): Promise<Downloaded> {
+    if (cancelled) throw abortError();
+    try {
+      const r = await downloadApi(u, acct, hidden);
+      prefs().edit().putBoolean(apiKey(u), true).apply();
+      return r;
+    } catch (e) {
+      // Cancelled, or too big for memory (webOS parses while loading, Android after): not the API's fault
+      if (cancelled || isAbort(e) || e instanceof ParseStop || e instanceof RangeError) throw e;
+      if (e instanceof PlaylistError && e.message.startsWith('Zugang abgelehnt')) throw e;
+      throw first;
+    }
+  }
+
+  /** The list built from the provider's API ([XtreamApi]), parsed and gzipped like a download. */
+  async function downloadApi(
+    u: string,
+    acct: Acct,
+    hidden: ReadonlySet<string>,
+  ): Promise<Downloaded> {
+    const parser = d.parser(hidden, guard);
+    const gzOut = gzWriter(u);
+    const gz = gzOut ? gzipInto(gzOut) : null;
+    const utf8 = new TextEncoder();
+    let text = ''; // gzipped in pieces: one `TextEncoder` call per line is slow on the TV
+    // Shown bytes = the list so far + movies and series waiting or being added. Never goes
+    // backwards when a waiting part is taken back after it was added.
+    let listN = 0;
+    let tempN = 0;
+    let best = 0;
+    let shown = 0;
+    const progress = () => {
+      best = Math.max(best, listN + tempN);
+      if (best - shown >= SHOW_EVERY) {
+        shown = best;
+        set({ bytesRead: best });
+      }
+    };
+    set({ bytesRead: 0, totalBytes: -1, done: false });
+    const api = createXtreamApi({
+      stream: d.stream,
+      ua: uaFor(d.prefs, u, d.appVersion),
+      timeoutMs: READ_TIMEOUT_MS,
+    });
+    xapi = api;
+    try {
+      const n = await api.write(
+        acct,
+        (l) => {
+          parser.line(l);
+          listN += l.length + 1;
+          if (gz) {
+            text += l + '\n';
+            if (text.length >= SHOW_EVERY) {
+              gz.write(utf8.encode(text));
+              text = '';
+            }
+          }
+          progress();
+        },
+        {
+          onPhase: (phase) => set({ phase }),
+          check: () => {
+            if (cancelled) throw abortError();
+          },
+          onTempBytes: (k) => {
+            tempN += k;
+            progress();
+          },
+        },
+      );
+      if (n === 0) throw new PlaylistError(MSG_EMPTY);
+      const parsed = parser.end();
+      if (gz && text !== '') gz.write(utf8.encode(text));
+      await gz?.end();
+      set({ bytesRead: best });
+      return { parsed, gz: gzOut, unsized: false, groups: null };
+    } catch (e) {
+      gz?.abort();
+      throw e;
+    } finally {
+      xapi = null;
+    }
+  }
+
+  /** A small API request while loading; [cancel] stops it. */
+  async function withApi<T>(ua: string, f: (api: XtreamApi) => Promise<T>): Promise<T> {
+    const api = createXtreamApi({ stream: d.stream, ua, timeoutMs: READ_TIMEOUT_MS });
+    xapi = api;
+    try {
+      return await f(api);
+    } finally {
+      xapi = null;
+    }
+  }
+
+  /**
+   * An Xtream get.php list without a size: true when most of the provider's live categories are
+   * missing in it (cut off). If the provider does not answer, the list is accepted.
+   */
+  async function missesCategories(acct: Acct, found: ReadonlySet<string>): Promise<boolean> {
+    const names = await withApi(BROWSER_UA, (api) => api.liveCategoryNames(acct));
+    if (names.length < 5) return false;
+    set({ phase: 'Playlist wird geprüft …' });
+    return LoadLogic.missingCategories(names, found);
+  }
+
+  /** Android `fetchOrder`: the provider's category order (movies, series, live), empty when none. */
+  async function fetchOrder(u: string): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    const m = XTREAM.exec(u);
+    if (!m) return out;
+    const base = `${m[1]}/player_api.php?username=${m[2]}&password=${m[3]}&action=`;
+    await withApi(BROWSER_UA, async (api) => {
+      for (const act of CATEGORY_ACTIONS) {
+        if (cancelled) return;
+        try {
+          const a: unknown = JSON.parse(await api.text(base + act));
+          if (!Array.isArray(a)) continue;
+          (a as unknown[]).forEach((o, i) => {
+            // Android's getJSONObject: an entry that is no object ends this answer
+            if (o === null || typeof o !== 'object' || Array.isArray(o))
+              throw new Error('no object');
+            const v = (o as { category_name?: unknown }).category_name;
+            const n = v === undefined || v === null ? '' : String(v);
+            if (n.trim() !== '' && !out.has(n)) out.set(n, i);
+          });
+        } catch {
+          /* this kind has no order */
+        }
+      }
+    });
+    return out;
+  }
+
   /** Download with two more tries on a lost connection (each from the start). */
   async function downloadWithRetry(u: string, hidden: ReadonlySet<string>): Promise<Downloaded> {
     let last: unknown = null;
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       try {
-        return await downloadAndParse(u, hidden, gzip ? new ChunkWriter(large, gzName(u)) : null);
+        return await download(u, hidden);
       } catch (e) {
         if (cancelled) throw abortError();
         if (!PlaylistLogic.retryable(e)) throw e;
@@ -677,13 +905,18 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         void gz?.abort();
         throw new PlaylistError(MSG_EMPTY);
       }
-      set({ done: true, phase: 'Playlist wird gespeichert …' });
+      set({ done: true, phase: 'Kategorien werden sortiert …' });
+      const order = await fetchOrder(u);
+      if (cancelled) {
+        void gz?.abort();
+        throw abortError();
+      }
+      set({ phase: 'Playlist wird gespeichert …' });
       const l: Loaded = {
         url: u,
         items: parsed.items,
         epg: epgFor(u, parsed.epgUrls),
-        // shortcut: no category order yet; the Xtream API fetch (`fetchOrder`) comes with T-021.
-        order: new Map(),
+        order,
         counts: parsed.counts,
         bytes: parsed.bytes,
         hidden,
@@ -853,6 +1086,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       cancelled = true;
       set({ error: MSG_CANCEL });
       transfer?.cancel();
+      xapi?.cancel();
     },
 
     /** Forgets every playlist and its files. */

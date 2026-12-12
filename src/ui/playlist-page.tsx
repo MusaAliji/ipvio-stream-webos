@@ -80,6 +80,7 @@ function m3uText(items: readonly Item[]): string {
 
 export function PlaylistPage() {
   const [log, setLog] = useState<string[]>([]);
+  const [progress, setProgress] = useState('');
 
   useEffect(() => {
     const store = createPlaylistStore({
@@ -90,6 +91,11 @@ export function PlaylistPage() {
       stream: providerStream,
       appVersion: appinfo.version,
       profile: 0,
+    });
+    // The loading progress (T-021: it keeps growing while an Xtream list is built from the API)
+    const unsubscribe = store.subscribe(() => {
+      const s = store.state;
+      setProgress(s.loading ? `${s.phase} ${mb(s.bytesRead)} MB` : '');
     });
     let hideTr = false;
     // The last list read stays in memory, so its size shows in a heap snapshot (DevTools `Runtime.getHeapUsage`).
@@ -217,7 +223,10 @@ export function PlaylistPage() {
         });
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unsubscribe();
+    };
   }, []);
 
   return (
@@ -227,6 +236,7 @@ export function PlaylistPage() {
         Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line
         pump, parser and gzip · Blue: download and parse dev_m3u_url · 0: delete
       </div>
+      <div id="progress">{progress}</div>
       {log.map((l, i) => (
         <div key={i}>{l}</div>
       ))}

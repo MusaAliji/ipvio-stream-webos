@@ -13,6 +13,10 @@ Port "Also show" (combine playlists, same title only once), area sources, varian
 - [ ] Two playlists combined show each title once with variants.
 - [ ] Lazy series load seasons on demand.
 
+## Notes from T-021
+
+- `XtreamLogic.lazyEntry`, `parseLazy`, `lazyUrls`, `isLazy`, `episodeParts` and `episodeEntry` are ported (`src/logic/xtream-logic.ts`); a series from the Xtream API is one placeholder `…/series/<user>/<pass>/<id>.xtser` (S01E01). Port `XtreamApi.episodeList`/`walkEpisodes` here, in `src/data/xtream-api.ts` (`createXtreamApi`, the playlist's User-Agent): a `get_series_info` answer is one series, so `JSON.parse` of the whole answer is enough (the streaming reader only handles a list of flat objects). Also call the store's `fetchOrder` where Android does in `loadExtras`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`MultiLogic.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/MultiLogic.kt)

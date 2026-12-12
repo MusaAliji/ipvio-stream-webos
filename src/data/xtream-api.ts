@@ -55,6 +55,11 @@ const YIELD_EVERY = 5000;
 /** Answer without a list where the provider does have categories: incomplete, the previous list stays. */
 const incomplete = (msg: string) => new PlaylistError(msg, true);
 const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
+function abortError(): Error {
+  const e = new Error('Cancelled');
+  e.name = 'AbortError';
+  return e;
+}
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 
@@ -62,9 +67,12 @@ export type XtreamApi = ReturnType<typeof createXtreamApi>;
 
 export function createXtreamApi(d: XtreamApiDeps) {
   const open = new Set<HttpTransfer>();
+  /** After [cancel] (also at the end of [write]) no request starts: Android's `pool.shutdownNow()`. */
+  let stopped = false;
 
   /** One GET; the decoded body goes to [onText] piece by piece. */
   async function get(url: string, onText: (s: string) => void): Promise<void> {
+    if (stopped) throw abortError();
     // JSON is UTF-8 (RFC 8259); Android follows a charset in the Content-Type, which providers do not send
     const dec = new TextDecoder();
     const t = d.stream(
@@ -120,8 +128,9 @@ export function createXtreamApi(d: XtreamApiDeps) {
         const n = str(c.category_name).trim();
         if (id !== '' && n !== '') out.set(id, n);
       }
-    } catch {
-      /* like Android's runCatching: no categories */
+    } catch (e) {
+      if (isAbort(e)) throw e; // stopped: the parts in parallel must not go on
+      /* otherwise like Android's runCatching: no categories */
     }
     return out;
   }
@@ -230,6 +239,7 @@ export function createXtreamApi(d: XtreamApiDeps) {
       p.lines = [];
       for (let i = 0; i < lines.length; i++) {
         out(lines[i]!);
+        lines[i] = ''; // released as it is parsed, so the part and its titles are not in memory twice
         if ((i + 1) % YIELD_EVERY === 0) {
           await tick();
           h.check();
@@ -275,8 +285,9 @@ export function createXtreamApi(d: XtreamApiDeps) {
     }
   }
 
-  /** Stops every running request; they fail with an `AbortError`. */
+  /** Stops every running request and any later one; they fail with an `AbortError`. */
   function cancel(): void {
+    stopped = true;
     for (const t of [...open]) t.cancel();
     open.clear();
   }

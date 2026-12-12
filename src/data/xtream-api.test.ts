@@ -107,6 +107,20 @@ describe('XtreamApi', () => {
     expect(r.p.open()).toBe(0);
   });
 
+  it('starts no request for movies or series once the channel list failed', async () => {
+    const r = run({
+      ...ANSWERS,
+      get_vod_categories: { hang: true },
+      get_series_categories: { hang: true },
+      get_live_streams: { status: 500 },
+    });
+    await expect(r.done).rejects.toThrow('(500)');
+    await new Promise((res) => setTimeout(res, 10));
+    expect(r.p.calls).not.toContain('get_vod_streams');
+    expect(r.p.calls).not.toContain('get_series');
+    expect(r.p.open()).toBe(0);
+  });
+
   it('reads the names of the live categories, empty on error', async () => {
     const ok = provider(ANSWERS);
     expect(await createXtreamApi({ stream: ok.stream, ua: 'x' }).liveCategoryNames(ACCT)).toEqual([

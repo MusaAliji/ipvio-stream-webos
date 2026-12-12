@@ -18,6 +18,10 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 
 - The Android text field (`Ui.kt` `Field`: focus highlights, OK starts editing and opens the keyboard, Up/Down leave the field, Done returns to the highlighted state, `password`, `number`, `autoOpen`, `height`) was not ported in T-011 because it needs the webOS virtual keyboard handling of this task. Port it here into `src/ui/components.tsx`.
 
+## Notes from T-019
+
+- The language question of very large lists is not wired: the store stops with "too big" when the heap passes 85 % and sets `askNext`. Port `LangAsk`, the scan pass (`M3uParser.scanStream`) and `askRequested` into `src/data/playlist-store.ts`; `LoadLogic.preselect`, `systemPreselect` and `LoadFun` are ported. The store's `state` feeds `LoadingOverlay`; `pending()` gives the remembered job for "continue loading".
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`AddPlaylistScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt)

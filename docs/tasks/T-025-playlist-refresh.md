@@ -13,6 +13,10 @@ Port refresh plans without WorkManager: refresh on app start and while the app i
 - [ ] Refresh due at start runs once; a running app refreshes on schedule.
 - [ ] Ported tests pass.
 
+## Notes from T-019
+
+- `load(url, { startup: true })` already waits `REFRESH_DELAY_MS` before the silent refresh when the stored list is on screen. Not ported: the read-ahead at start (`preread`), `refreshCacheOnly`, and the refresh plan cleanup in `remove`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistRefresh.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistRefresh.kt)

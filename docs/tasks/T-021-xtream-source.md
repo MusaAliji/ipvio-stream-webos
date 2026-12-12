@@ -18,6 +18,10 @@ Port the Xtream client: `get.php` with fallback to `player_api.php`, live / movi
 
 - Requests to the provider go through `providerStream` (`src/data/tls-fallback.ts`), not `httpStream`, as Android adds `TlsFallback.interceptor()` to these clients.
 
+## Notes from T-019
+
+- `src/data/playlist-store.ts` has no category order (`fetchOrder`), no API fallback (`apiOrList`, `xt_api_<hash>`) and no cut-list check against the provider's categories (`missesCategories`); `LoadLogic.missingCategories`, `groupTitle` and `normGroup` are ported. `retriesSequentially` is not.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`XtreamApi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/XtreamApi.kt)

@@ -1,6 +1,6 @@
 # T-020 M3U parser and M3U URL source
 
-**Status:** in review (branch `feat/T-020-m3u-source`)  
+**Status:** in review (branch `feat/T-020-m3u-source`, PR #108)  
 **Issue:** #20  
 **Milestone:** M2 Sources
 

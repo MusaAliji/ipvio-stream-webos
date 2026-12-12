@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
+import { initTls, providerStream } from '../data/tls-fallback';
 import { PlaylistUaLogic } from '../logic/playlist-ua-logic';
 import { httpStream, httpText, type HttpRequest, type HttpTransfer } from '../platform/http';
-import { KEY } from '../platform/keys';
+import { KEY, digitOf } from '../platform/keys';
+import { localStorageStore } from '../platform/storage';
+import { TlsConsentDialog } from './tls-consent-dialog';
 
 /**
  * Dev-only check of the HTTP layer (T-017 acceptance) at `index.html#http`. Red: a
  * VLC User-Agent to a header echo; Green: a page without CORS; Yellow: 100 MB through
- * fetch; Blue: 100 MB through the service; OK: cancel. English developer text, not UI
+ * fetch; Blue: 100 MB through the service; OK: cancel; 1: a provider request to a host
+ * whose certificate does not match (TLS fallback, T-018); 0: forget the agreed hosts. English developer text, not UI
  * strings (CLAUDE.md section 4). Requests go to public test servers.
  */
 
 const ECHO = 'https://httpbin.org/headers';
 const NO_CORS = 'https://example.com/';
+const MISMATCH = 'https://wrong.host.badssl.com/';
 // 100 MiB; Cloudflare's speed test refuses sizes this large (403).
 const BIG = 'http://ipv4.download.thinkbroadband.com/100MB.zip';
 
@@ -85,6 +90,21 @@ export function HttpPage() {
           timeoutMs: 120_000,
         });
       else if (e.keyCode === KEY.OK) current?.cancel();
+      else if (digitOf(e.keyCode) === 1) {
+        logLine('TLS mismatch …');
+        let via = '';
+        providerStream(
+          { url: MISMATCH },
+          { onHead: (h) => (via = h.url), onChunk: () => {} },
+        ).done.then(
+          (h) => logLine(`TLS mismatch: ${h.status} via ${h.via} from ${via}`),
+          (e: unknown) => logLine(`TLS mismatch: ${String(e)}`),
+        );
+      } else if (digitOf(e.keyCode) === 0) {
+        localStorage.removeItem('ipvio_tls');
+        initTls(localStorageStore());
+        logLine('TLS: agreed hosts forgotten');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -95,14 +115,16 @@ export function HttpPage() {
 
   return (
     <div style={{ padding: '96px', fontSize: '32px', lineHeight: 1.5 }}>
-      <h1 style={{ margin: '0 0 24px' }}>HTTP layer (T-017)</h1>
+      <h1 style={{ margin: '0 0 24px' }}>HTTP layer (T-017, T-018)</h1>
       <div style={{ opacity: 0.7 }}>
-        Red: UA echo · Green: no CORS · Yellow: 100 MB fetch · Blue: 100 MB service · OK: cancel
+        Red: UA echo · Green: no CORS · Yellow: 100 MB fetch · Blue: 100 MB service · OK: cancel ·
+        1: TLS mismatch · 0: forget TLS hosts
       </div>
       <div style={{ margin: '16px 0' }}>{progress}</div>
       {log.map((l, i) => (
         <div key={i}>{l}</div>
       ))}
+      <TlsConsentDialog />
     </div>
   );
 }

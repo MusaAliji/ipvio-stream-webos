@@ -6,6 +6,7 @@ import type { KeyValueStore } from '../platform/storage';
 import { useBack } from '../ui/back';
 import { ToastHost, showToast } from '../ui/overlays';
 import { PlayerScreen } from '../ui/player-screen';
+import { TlsConsentDialog } from '../ui/tls-consent-dialog';
 import { Placeholder } from './placeholder';
 
 export interface AppProps {
@@ -73,7 +74,9 @@ export function App({ confirmExit, aspect, store, profile }: AppProps) {
       )}
       {/* Overlays slot, in Android's order: remote overlay (phone remote, T-063), What's new when no
           player and not adding (T-060), View settings live panel (T-051), MetaBadge when no player and
-          not adding (T-029), reminder card (T-040). */}
+          not adding (T-029), reminder card (T-040). Above every screen: new version prompt (T-049),
+          then the TLS consent dialog. */}
+      <TlsConsentDialog />
       <ToastHost />
     </div>
   );

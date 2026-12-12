@@ -14,6 +14,10 @@ Port the Xtream client: `get.php` with fallback to `player_api.php`, live / movi
 - [ ] Progress keeps growing during long loads.
 - [ ] Ported tests pass.
 
+## Notes from T-018
+
+- Requests to the provider go through `providerStream` (`src/data/tls-fallback.ts`), not `httpStream`, as Android adds `TlsFallback.interceptor()` to these clients.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`XtreamApi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/XtreamApi.kt)

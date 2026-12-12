@@ -75,13 +75,17 @@ export interface LoadState {
 
 /**
  * Builds the entries from the lines of a list (the M3U parser, T-020). [hidden] languages are
- * only counted; [check] must be called every 2,000 entries and may throw to stop.
+ * only counted; [check] must be called every 2,000 entries with the bytes of the shown languages
+ * parsed so far (as in `ParsedPlaylist.bytes`) and may throw to stop.
  */
 export interface PlaylistParser {
   line(l: string): void;
   end(): ParsedPlaylist;
 }
-export type ParserFactory = (hidden: ReadonlySet<string>, check: () => void) => PlaylistParser;
+export type ParserFactory = (
+  hidden: ReadonlySet<string>,
+  check: (shownBytes: number) => void,
+) => PlaylistParser;
 
 /**
  * [save] = newly added (adopted into the list only on success, remembered before), [resumed] =
@@ -429,9 +433,15 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     return h ? LoadLogic.budget(h.limit) : Number.POSITIVE_INFINITY;
   }
 
-  /** Every 2,000 entries: stop on cancel, and before the heap runs out (a notice beats a crash). */
-  function guard(): void {
+  /**
+   * Every 2,000 entries: stop on cancel, and before memory runs out (a notice beats a crash).
+   * The shown bytes are checked against the budget because webOS 25 freezes
+   * `performance.memory.usedJSHeapSize` (at 10,000,000 on the 55UR80), so the heap check alone
+   * (Android `heapTight(0.85)`) never fires there; the heap limit it is based on is real.
+   */
+  function guard(shownBytes = 0): void {
     if (cancelled) throw abortError();
+    if (shownBytes > budget()) throw new ParseStop('Speicher');
     const h = heapOf();
     if (h && h.used > h.limit * HEAP_STOP) throw new ParseStop('Speicher');
   }
@@ -591,8 +601,10 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         head.hidden === null &&
         [...hidden].every((h) => LangTagLogic.PSEUDO.has(h)) &&
         (bin?.length ?? 0) * CHUNK > budget();
-      if (!legacyTooBig && (head.hidden === null || setEq(head.hidden, hidden))) {
-        const cached = await readCacheOf(u, hidden, guard);
+      // The bytes of the shown languages, known from the head, decide before reading (see [guard])
+      const fits = LoadLogic.fits(head.bytes, hidden, budget());
+      if (fits && !legacyTooBig && (head.hidden === null || setEq(head.hidden, hidden))) {
+        const cached = await readCacheOf(u, hidden, () => guard());
         if (cached && cached.counts.size > 0) {
           show({
             url: u,

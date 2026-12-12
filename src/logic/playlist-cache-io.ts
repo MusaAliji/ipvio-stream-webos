@@ -246,8 +246,6 @@ export function* writeCache(
 }
 
 // ------------------------------------------------------------------ reading
-// Lists grow by index, not `push`: the legacy build's core-js replaces `Array.prototype.push` on
-// every Chrome (its V8 length check fails), and that version cost seconds per 100,000 entries on the 55UR80.
 
 /** Thrown inside a read step when a value runs past the loaded chunks. */
 const UNDERFLOW = { underflow: true };
@@ -344,7 +342,7 @@ function head(r: In, url: string): Head | null {
   if (version < 3 || version > 6) return null;
   if (r.str() !== url.trim()) return null;
   const epg: string[] = [];
-  for (let k = r.count(); k > 0; k--) epg[epg.length] = r.str() ?? '';
+  for (let k = r.count(); k > 0; k--) epg.push(r.str() ?? '');
   const order = new Map<string, number>();
   for (let k = r.count(); k > 0; k--) {
     const key = r.str() ?? '';
@@ -416,17 +414,17 @@ function readItem(
       const vu = r.str() ?? '';
       const label = pool.of(r.str() ?? '');
       const vq = pool.ofOrNull(r.str());
-      vars[vars.length] = { url: vu, label, quality: vq, lang: pool.ofOrNull(r.str()) };
+      vars.push({ url: vu, label, quality: vq, lang: pool.ofOrNull(r.str()) });
     }
     // Older caches hold single sources as a list: dropped as the parser does (saves memory)
-    episodes[episodes.length] = {
+    episodes.push({
       season,
       num,
       title: et,
       url: eu,
       variants: vars.length > 1 ? vars : [],
       quality: eq,
-    };
+    });
   }
   const added = version >= 6 ? r.long() : 0;
   if (lang === null) {
@@ -495,7 +493,7 @@ export async function readCache(
         start = r.pos;
         const [lang, it] = readItem(r, h.version, pool, hidden);
         counts.set(lang, (counts.get(lang) ?? 0) + 1);
-        if (it) items[items.length] = it;
+        if (it) items.push(it);
         if (check && k % 2000 === 1999) check();
       }
     } catch (e) {

@@ -4,14 +4,12 @@
 - **Decisions (maintainer, 2026-12-12):** Models.kt types, LangTagLogic and TitleText ported here, the parser tests and the full download → parse timing move to T-020; the cache keeps Android's v6 bytes in IndexedDB chunks; the list is parsed while it downloads, no Range resume (PARITY row); the gzipped whole list only where `CompressionStream` exists (PARITY row, webOS 4 to 6 without it).
 - **Done:** `src/logic/` `models.ts`, `playlist-cache-io.ts`, `load-logic.ts` (+ `LoadFun`), `playlist-count-logic.ts`, `line-pump.ts`, `lang-tag-logic.ts`, `title-text.ts`, `parental-logic.ts` (`isAdult`), `playlist-logic.ts` (`PlaylistError`, `httpError`), all with tests; `src/platform/memory.ts`; `src/data/chunk-file.ts`, `src/data/playlist-store.ts` (+ 14 tests, stand-in line parser); dev page `#playlist` (`src/ui/playlist-page.tsx`, `main.tsx`). Docs: task file, CHANGELOG, PARITY (two rows), ARCHITECTURE (playlist store in section 6), notes in T-020, T-021, T-024, T-025.
 - **Review (two-axis, this session):** fixed: gzip copy charset, gzip committed before the cache, cancel during the cache read rejected `load`, no heap guard on the cache read, whole cache built in memory before writing, int range in `PlaylistCountLogic.decode`; chunk layer split into `chunk-file.ts`. Not changed: details in the task file.
-- **Device run (maintainer asked, 2026-12-12):** 55UR80 steps 1–7 pass (agent via `ares-inspect`). 100,000 entries: write 8–9 s, read 6.4–7.6 s (8.9 s cold), 38 MB heap; cache survives a restart. Fixed on the way: hand-coded UTF-8 (TextEncoder/TextDecoder 80/38 µs per call), no `push` in the reader (core-js polyfill); write 51 → 8 s, read 25 → 7 s.
-- **Test results:** PC: typecheck, lint, Vitest (52 files, 491 tests), `npm run package` pass. 55UR80: as above. Emulator: **not run**.
-- **Open problems (need a decision):**
-  - `performance.memory.usedJSHeapSize` is frozen at 10,000,000 on webOS 25, so the heap guard never fires and a too-big list would crash. Proposal: guard on the bytes of the shown languages parsed so far against `LoadLogic.budget(jsHeapSizeLimit)` (the limit is real, 364 MB), with a factor measured in T-020.
-  - core-js's `es.array.push` polyfill is installed on every Chrome and slows every `push` in the app. Proposal: leave it out of the legacy polyfills (a build change, needs approval); until then hot loops avoid `push`.
+- **Device run (maintainer asked, 2026-12-12):** 55UR80 steps 1–7 pass (agent via `ares-inspect`). 100,000 entries: write 8–9 s, read 6.4–7.6 s (8.9 s cold), 38 MB heap; cache survives a restart. Fixed on the way: hand-coded UTF-8 (TextEncoder/TextDecoder 80/38 µs per call); write 51 → 8 s, read 25 → 6 s.
+- **Decisions (maintainer, 2026-12-12, after the device run):** the guard also checks the bytes of the shown languages against the budget (webOS 25 freezes `usedJSHeapSize`); the native `Array.prototype.push` is restored at start (`index.html` + `src/platform/native-push.ts`), because core-js replaces it on every Chrome. Both done and checked on the 55UR80.
+- **Test results:** PC: typecheck, lint, Vitest (52 files, 493 tests), `npm run package` pass. 55UR80: as above. Emulator: **not run**.
+- **Open problems:**
   - The real download → parse budget needs T-020's parser.
   - `LoadLogic.FACTOR` (0.65) is Android's; the JS heap per list byte is unknown until T-020.
-  - Commits are local only; no PR opened.
 - **Next step:** maintainer decides the two open problems; push and open the PR into `dev`.
 
 ## Previous task

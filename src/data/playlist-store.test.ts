@@ -33,13 +33,15 @@ const parser: ParserFactory = (hidden, check) => {
   const counts = new Map<string, number>();
   const bytes = new Map<string, number>();
   let n = 0;
+  let shown = 0;
   return {
     line(l) {
       if (l === '' || l.startsWith('#')) return;
       const [kind, lang, title, url] = l.split('|') as [Kind, string, string, string];
       counts.set(lang, (counts.get(lang) ?? 0) + 1);
       bytes.set(lang, (bytes.get(lang) ?? 0) + l.length);
-      if (++n % 2000 === 0) check();
+      if (!hidden.has(lang)) shown += l.length;
+      if (++n % 2000 === 0) check(shown);
       if (!hidden.has(lang)) items.push(item({ id: url, kind, title, url, group: 'G', lang }));
     },
     end: () => ({ items, epgUrls: ['http://epg'], counts, bytes }),
@@ -216,11 +218,32 @@ describe('playlist store', () => {
     const big =
       '#EXTM3U\n' +
       Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
-    const { store } = make([{ body: big }], { heap: () => ({ used: 90, limit: 100 }) });
+    const { store } = make([{ body: big }], {
+      heap: () => ({ used: 900_000_000, limit: 1_000_000_000 }),
+    });
     expect(await store.load(URL_A, { save: true })).toBe(false);
     expect(store.state.error).toBe(MSG_TOO_BIG);
     expect(store.askNext).toBe(true);
-    expect(store.budget()).toBe(Math.trunc((100 * 0.4) / 0.65));
+    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 0.65));
+  });
+
+  it('stops on the shown bytes when the heap reading is frozen (webOS 25)', async () => {
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    // budget 40,000 bytes; 2,000 lines are about 48,000
+    const frozen = () => ({ used: 10_000_000, limit: 65_000 });
+    const { store } = make([{ body: big }], { heap: frozen });
+    expect(await store.load(URL_A, { save: true })).toBe(false);
+    expect(store.state.error).toBe(MSG_TOO_BIG);
+  });
+
+  it('a cache too big for the budget is not read', async () => {
+    // long enough for the guard to run on the stored whole list too
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const first = make([{ body: big }]);
+    await first.store.load(URL_A, { save: true });
+    const small = make([], { env: first.env, heap: () => ({ used: 0, limit: 65_000 }) });
+    await small.store.load(URL_A, { skipNetworkWhenCached: true });
+    expect(small.store.loaded).toBeNull();
   });
 
   it('a list in another charset is stored as UTF-8 for the next language change', async () => {

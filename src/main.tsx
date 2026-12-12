@@ -1,3 +1,5 @@
+// First: undoes core-js's slow `push` before any other module runs.
+import './platform/native-push';
 import { render } from 'preact';
 import { App } from './app/App';
 import { readGeneral } from './data/general';

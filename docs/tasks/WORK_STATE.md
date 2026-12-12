@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-018 TLS fallback with consent dialog (#18), branch `feat/T-018-tls-fallback` (not pushed, no PR yet).
+- **Current task:** T-018 TLS fallback with consent dialog (#18), branch `feat/T-018-tls-fallback`, PR #106 into `dev`.
 - **Decisions (maintainer, 2026-12-12):** trigger is a hostname mismatch only, recognised from Node's error text through the JS service (the planned "any failed https" PARITY row dropped); playback partial (agreed hosts play over http, a mismatch during playback is not detected; PARITY row); dialog focuses Cancel first (PARITY row); test seams: logic and `tls-fallback.ts` with a mocked `httpStream`.
 - **Done:** `src/logic/tls-fallback-logic.ts` (+ ported test), `src/data/tls-fallback.ts` (+ test: `ipvio_tls`, `providerStream`, `playUrl`, pending host), `src/ui/tls-consent-dialog.tsx` in `App`, `initTls` in `main.tsx`, player loads `playUrl`, `#http` keys 1/0. Docs: task file, CHANGELOG, PARITY (one row dropped, two added), ARCHITECTURE, notes in T-019, T-021, T-061, T-078.
 - **Review (two-axis, this session):** fixed: dialog missed a host queued before it mounted, dev page used `localStorage` directly, CSS, a name. Player gap decided by the maintainer.
@@ -9,7 +9,7 @@
   - Node 0.12's mismatch wording on webOS 4 is not measured (T-082).
   - No provider caller yet; T-019 is the first.
   - The dialog inside the app (English) is unchecked on the TV until T-019 calls `providerStream`; badssl's http redirects to https, so no successful http answer was seen.
-- **Next step:** push and PR into `dev`.
+- **Next step:** maintainer reviews PR #106.
 
 ## Previous task
 

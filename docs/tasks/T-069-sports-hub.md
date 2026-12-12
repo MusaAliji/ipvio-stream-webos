@@ -13,6 +13,10 @@ Port the sports hub: ESPN data (through the service if CORS blocks), on now and 
 - [ ] Matches Android screenshots.
 - [ ] Ported tests pass.
 
+## Notes from T-017
+
+- webOS 25 applies no CORS to the packaged app (measured on the 55UR80, T-017): ESPN calls work through `fetch` there. On webOS 4 this is unverified; `src/platform/http.ts` falls back to the JS service when `fetch` fails.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`SportHub.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/SportHub.kt)

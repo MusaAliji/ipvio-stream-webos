@@ -24,6 +24,10 @@ Saved playlists use the secrets module from T-009 like Android `PlaylistStore.kt
 
 - The player calls `saveProgress(…, listed, …)` (`src/data/watch.ts`) with `listed = false` (`shortcut:` in `src/ui/player-screen.tsx`). Pass whether the playing item is in the loaded playlist (Android `seriesItem != null`, `LazySeries.full`), so episodes get their progress and listed movies do not, as on Android.
 
+## Notes from T-017
+
+- Download with `httpStream` (`src/platform/http.ts`) and the User-Agent from `uaFor(store, url, appinfo.version)` (`src/data/playlist-ua.ts`); pass `timeoutMs: 120_000` (Android `PlaylistStore` read timeout). Resume headers (`Range`, `If-Range`) go through `headers`; `onHead` sees the status and `Content-Range` before the body and can throw to stop. `onChunk` is synchronous and the service waits for its acknowledgement, so parsing inside `onChunk` slows the download instead of piling up chunks. Progress total is -1 for a gzip body, as on Android.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PlaylistStore.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PlaylistStore.kt)

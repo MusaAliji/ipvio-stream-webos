@@ -15,6 +15,10 @@ The refresh token (`rt`) is stored only encrypted through `secrets` from T-009, 
 - [ ] Sign-in works on the 55UR80 with the Android Google Cloud project.
 - [ ] No credentials in the repository.
 
+## Notes from T-017
+
+- webOS 25 applies no CORS to the packaged app (measured on the 55UR80, T-017): Google endpoints work through `fetch` there. On webOS 4 this is unverified; `src/platform/http.ts` falls back to the JS service when `fetch` fails.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`DriveUi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/DriveUi.kt)

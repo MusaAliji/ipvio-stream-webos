@@ -1,6 +1,18 @@
 # Work state
 
-- **Current task:** T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`, PR #104 into `dev`.
+- **Current task:** T-017 HTTP layer: browser first, service fallback (#17), branch `feat/T-017-http-layer`, PR #105 into `dev`.
+- **Decisions (maintainer, 2026-12-12):** plan approved as proposed (PlaylistUaLogic port, `src/platform/http.ts` browser first with the service for User-Agent/Referer/Cookie or a failed `fetch`, service `http` with base64 chunks and an acknowledgement window of 8, dev page `#http`); test seams agreed; `@types/node` 24.19.5 added as a dev dependency for the service test; the agent may install on the 55UR80.
+- **Done:** `src/logic/playlist-ua-logic.ts` (+ ported test), `src/data/playlist-ua.ts` (+ test), `src/platform/http.ts` (+ test), `src/platform/luna.ts` (`lunaSubscribe`, `serviceSubscribe`, `hasLuna`, 30 s call timeout), `service/http.js` (+ `scripts/service-http.test.ts`), `service/service.js` (`http`, `httpAck`), `services.json`, `src/ui/http-page.tsx` at `#http`, `src/main.tsx`. Docs: task file (decisions, review, results, device steps), CHANGELOG, ARCHITECTURE (HTTP layer in section 6), notes in T-019, T-061, T-069, T-073. Lockfile: only `@types/node` and `undici-types` added (npm on Windows dropped the optional `esbuild` entry again; restored).
+- **Review (two-axis, this session):** fixed: service address check, OkHttp gzip and redirect header rules, Set-Cookie joined, two error-path leaks in `http.ts`, small clean-ups. Not changed: a CORS-blocked POST is sent again by the fallback (`shortcut:`), one idle timeout (`shortcut:`); details in the task file.
+- **Test results:** PC: typecheck, lint, Vitest (42 files, 422 tests), `npm run package` pass. 55UR80 (webOS 25, agent via `ares-inspect`): VLC User-Agent reaches httpbin through the service; 100 MiB in 9.5 s via `fetch`, 13.6–13.8 s via the service, JS heap about 2 MB; cancel stops and the service exits; bad address refused. Emulator: **not run**.
+- **Open problems:**
+  - webOS 25 applies no CORS to the packaged app, so the CORS criterion is only partly verified (fallback forced by a failing `fetch`); webOS 4 / Chromium 53 (streams, `Headers.forEach`, no `AbortController`) and Node v0.12.2 are untested (T-082).
+  - Whether other apps can call the service commands on the Luna bus is unverified.
+- **Next step:** maintainer reviews PR #105.
+
+## Previous task
+
+- **T-016 JS service scaffold and Luna bridge (#16), branch `feat/T-016-js-service`, merged into `dev` (PR #104).**
 - **Decisions (maintainer, 2026-12-10):** plan approved as proposed: service in plain ES5 (LG: Node v0.12.2 on webOS 4.x), `lunaCall` over `PalmServiceBridge` (no webOSTV.js dependency), dev page `#service`, `ares-package dist service`, ESLint parses `service/**/*.js` as ES5. Agent may install on the 55UR80.
 - **Done:** `service/` (`services.json`, `package.json`, `service.js` with `ping`/`version`), `src/platform/luna.ts` (+ test), `src/ui/service-page.tsx`, `scripts/service.test.ts`, `scripts/package.mjs`, `eslint.config.js`, `src/main.tsx`. Docs: task file, CHANGELOG, ARCHITECTURE (Node table, lifetime).
 - **Review (two-axis, this session):** fixed: stale Node pointers (ARCHITECTURE, ADR 0003), `shortcut:` for the missing `lunaCall` timeout, Node 0.12 built-ins in the notes, test regex, names. Not changed: details in the task file. Maintainer (2026-12-10): lifetime criterion met as "lives per call"; Node criterion met with LG values, webOS 4 checked in T-082 (note added); `version` stays in `service/package.json`.
@@ -8,9 +20,8 @@
 - **Open problems:**
   - The 55UR80 now runs webOS 25 (`sdkVersion` 10.3.2); CLAUDE.md and the PR template updated (maintainer, 2026-12-10). webOS 23's Node v12 and Chromium 94 are not covered by a device.
   - Node v0.12.2 on webOS 4 is from LG's docs, not measured (no emulator).
-- **Next step:** maintainer reviews the PR.
 
-## Previous task
+## Task before T-016
 
 - **T-015 Playback positions and resume (#15), branch `feat/T-015-playback-positions`, merged into `dev` (PR #103).**
 - **Decisions (maintainer, 2026-12-09):** scope approved as proposed: positions live in `ipvio_watch`, `ipvio_eprog`, `ipvio_resumelog` (Android `WatchStore`, `EpProgress`, `ResumeLog`); `ipvio_playback` (`PlaybackPrefs`, quality) moves to T-046; Android has no resume prompt, criteria reworded; next-episode entry to T-044, `WatchStore.target` to T-032. Test seams: `ResumeLogic`, `RecentSortLogic`, the stores over `memoryStore`; screen wiring in the browser and on the TV.

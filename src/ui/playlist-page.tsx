@@ -116,6 +116,8 @@ export function PlaylistPage() {
       );
     };
     const offHealth = onHealth(showServers);
+    // The saved server state loads with the store.
+    void store.init().then(showServers);
     // The loading progress (T-021: it keeps growing while an Xtream list is built from the API)
     const unsubscribe = store.subscribe(() => {
       const s = store.state;

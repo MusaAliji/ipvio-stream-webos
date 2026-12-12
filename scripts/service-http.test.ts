@@ -107,8 +107,10 @@ describe('service http request', () => {
     });
     await done;
     expect(body(msgs).length).toBe(4 << 20);
-    // Pieces are gathered to 64 KB so a 100 MB download is ~1,600 bus messages, not ~6,400.
-    expect(msgs.filter((m) => m.data)).toHaveLength(64);
+    // Pieces are gathered to at least 64 KB per message (the last may be smaller), so a
+    // 100 MB download is at most ~1,600 bus messages. Piece sizes differ per OS, counts too.
+    const sizes = msgs.filter((m) => m.data).map((m) => Buffer.from(m.data!, 'base64').length);
+    expect(sizes.slice(0, -1).every((n) => n >= 65536)).toBe(true);
   });
 
   it('cancel aborts the request and sends nothing more', async () => {

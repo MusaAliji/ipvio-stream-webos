@@ -4,12 +4,12 @@
 - **Decisions (maintainer, 2026-12-12):** episodes stay plain arrays (no `EpisodeTable`); parse side of `CatchupLogic` + `pl_<hash>.cu` written after each parse (rest in T-039); device run with a synthetic 100,000-entry list, agent may install; test seams: parser API, logic modules, store with the real parser; `LoadLogic.FACTOR` 2.3 on webOS (PARITY row "Playlist size limit").
 - **Done:** `src/data/m3u-parser.ts` (+ test), `src/data/catchup.ts`, `src/logic/live-url-logic.ts`, `group-pattern-logic.ts`, `catchup-logic.ts` (+ tests), `playlist-logic.ts` rest (+ test), `models.ts` (`pickVariant`, `epTitle`, `catchup`, `PlaylistScan`), store wired (`normalizeUrl`, error rules, `.cu`), app store instance in `main.tsx`, `listed` to the player, dev page `#playlist` Yellow/Blue. Docs: task file, CHANGELOG, PARITY (one row), ARCHITECTURE, notes in T-024, T-029, T-039, T-056, T-061, T-064.
 - **Review (two-axis, this session):** fixed: unrecognised errors retried (parser bugs), Android's ICU regex classes (`\s`, `\b` Unicode) for series ids, stale shortcut comments, `listed` memo, dead re-export, a name. Not changed: details in the task file.
-- **Test results:** PC: typecheck, lint, Vitest (57 files, 539 tests), `npm run package` pass. 55UR80: 100,000 entries (19.8 MB) downloaded, parsed and stored in 14.2–14.8 s, peak 35.5 MB heap, 1.67–2.26 heap bytes per list byte; `.cu` written. Emulator: **not run**.
+- **Test results:** PC: typecheck, lint, Vitest (57 files, 539 tests), `npm run package` pass. 55UR80: 100,000 entries (19.8 MB) downloaded, parsed and stored in 14.2–14.8 s, peak 35.5 MB heap, 1.67–2.26 heap bytes per list byte; `.cu` written; device steps 5–6 (refused address, unknown host not retried) pass. Emulator: **not run**.
 - **Open problems:**
   - Chromium 53: the lowered `\p{…}` word class and the parse speed are unmeasured (T-082).
   - `listed` stays false until T-025 loads the saved list at start.
   - The issue names T-066 for M3U files; the file import is T-064 (note there).
-- **Next step:** maintainer reviews PR #108 (approval of the series-key regex change, device steps 5–6).
+- **Next step:** maintainer reviews PR #108 (approval of the series-key regex change).
 
 ## Previous task
 

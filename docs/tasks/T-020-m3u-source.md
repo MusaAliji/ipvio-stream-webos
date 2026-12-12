@@ -74,6 +74,7 @@ Low.
   - Blue, a synthetic M3U of 100,000 entries (19.8 MB; 20,000 live, 30,000 movies, 5,000 series of 10 episodes, five language tags) from the PC on the LAN: 55,000 items downloaded, parsed, stored (cache and gzip) in 14.2–14.8 s; peak 35.4–35.5 MB of JS heap, 33.1–33.3 MB kept (empty page 1.4 MB): 1.67 bytes of heap per list byte.
   - Yellow, T-019's synthetic list as M3U (15.1 MB, 100,000 entries, more live and movies): line pump, parser and gzip in 5.9–6.0 s, 34.2 MB kept: 2.26 bytes per list byte.
   - `pl_<hash>.cu` written to IndexedDB (`#cu1\n#xt\t0\n[m]\n[x]\n` for a list without catch-up).
+  - Device steps 5 and 6 (run on the maintainer's request, 2026-12-12): `ftp://x` fails at once with "Bitte eine gültige Adresse eingeben …" and no request; `http://nohost.invalid/x.m3u` fails after about 1.2 s with "Server nicht gefunden …", so Node's `getaddrinfo ENOTFOUND` text on webOS 25 is recognised and not retried (a retry would add at least 2 × 3 s; the request goes through the JS service because of the User-Agent, so the page's network log cannot count it).
   - Tried on the PC: copying the kept strings (against V8 slices holding their chunk) did not lower the heap (44.2 → 46.1 MB in Node), so it was not kept.
 - Emulator: **not run**. Chromium 53 (webOS 4) is not covered: the lowered `\p{…}` class and the parser speed there are unmeasured (T-082).
 

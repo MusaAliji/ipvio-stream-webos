@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './app/App';
 import { readGeneral } from './data/general';
+import { initTls } from './data/tls-fallback';
 import { indexForSetting, isRtl, setLanguage } from './i18n';
 import { exitApp } from './platform/lifecycle';
 import { localStorageStore } from './platform/storage';
@@ -41,6 +42,8 @@ const Page = pages[location.hash];
 // then the UI language (dictionary loaded before the first frame), then the shell.
 // shortcut: profile 0 only; the active profile and its picker come with T-055.
 const store = localStorageStore();
+// Hosts the user agreed to connect to without encryption (`ipvio_tls`, T-018).
+initTls(store);
 const profile = 0;
 const general = readGeneral(store, profile);
 const lang = indexForSetting(general.lang, navigator.language.split('-')[0] ?? '');

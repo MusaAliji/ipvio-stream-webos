@@ -17,6 +17,10 @@ Port the Stalker client running its requests through the service: handshake, tok
 
 - Requests with `Cookie`, `Referer` or a MAG `User-Agent` go through the JS service automatically (`src/platform/http.ts`). From the service, several `Set-Cookie` values arrive in one `set-cookie` string, joined by newlines.
 
+## Notes from T-018
+
+- Requests to the provider go through `providerStream` (`src/data/tls-fallback.ts`), not `httpStream`, as Android adds `TlsFallback.interceptor()` to these clients.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`StalkerApi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/StalkerApi.kt)

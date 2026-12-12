@@ -13,6 +13,10 @@ Implement live rewind as specified by the spike.
 - [ ] Pause and rewind live TV within the configured buffer.
 - [ ] PARITY updated.
 
+## Notes from T-018
+
+- Requests to the provider go through `providerStream` (`src/data/tls-fallback.ts`), not `httpStream`, as Android adds `TlsFallback.interceptor()` to these clients.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`LiveTap.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/LiveTap.kt)

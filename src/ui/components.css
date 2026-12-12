@@ -562,6 +562,24 @@
   font-weight: 700;
 }
 
+/* TLS consent dialog (Android `TlsConsentDialog`): 17 sp text, 15 sp host, full-width buttons. */
+.tls-consent__text,
+.tls-consent__host {
+  margin: 0;
+}
+
+.tls-consent__text {
+  font-size: calc(17 * var(--sp));
+}
+
+.tls-consent__host {
+  font-size: calc(15 * var(--sp));
+}
+
+.tls-consent__buttons .pill__body {
+  display: flex;
+}
+
 .toast {
   position: fixed;
   left: 50%;

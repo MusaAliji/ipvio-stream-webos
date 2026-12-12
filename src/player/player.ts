@@ -8,9 +8,15 @@
  * (Android `prepare()`), at the old position for VOD and catch-up, at the live
  * edge for live.
  *
+ * Backup servers (Android `HostFailover.DataSourceWrapper`): a stream opens on the last working
+ * server of its Xtream group; a server that does not answer or reports 5xx moves the stream to the
+ * next one at once, without a retry message. The engines fetch segments themselves, so the switch
+ * is per stream load, not per request (docs/PARITY.md).
+ *
  * Not here: messages (T-014, T-041), audio-track fallback on a decoder error
  * (T-043), switching to another variant, dead links and stutter (T-046).
  */
+import { PlaybackErrorCodes } from '../logic/player-logic';
 import { RetryLogic, type RetryReason, type WatchState, type Watchdog } from '../logic/retry-logic';
 import { onOnline } from '../platform/network';
 import type {
@@ -36,10 +42,41 @@ export interface PlayerCallbacks {
   onFail?(e: EngineError): void;
 }
 
+/** Backup servers of a stream: `src/data/host-failover.ts` with the TLS fallback's `playUrl`. */
+export interface StreamHosts {
+  /** Addresses to try, the last working server first. */
+  candidates(url: string): string[];
+  markWorking(url: string): void;
+  markFailed(url: string): void;
+  /** The address the engine opens for a candidate. */
+  open(url: string): string;
+}
+
 export interface PlayerDeps {
   loadEngine(kind: EngineKind): Promise<EngineFactory>;
   onOnline(cb: () => void): () => void;
+  /** Default: no backup servers, the address as it is. */
+  hosts?: StreamHosts;
 }
+
+const NO_HOSTS: StreamHosts = {
+  candidates: (u) => [u],
+  markWorking: () => {},
+  markFailed: () => {},
+  open: (u) => u,
+};
+
+/**
+ * Android `serverDown`: no answer, or a server error (5xx). A 4xx means the server is alive.
+ * The TV's own `<video>` gives no status and reports an unreachable server as "not supported"
+ * (MediaError 4, 55UR80), so every native error counts (maintainer decision 2026-12-12).
+ */
+const serverDown = (e: EngineError, kind: EngineKind): boolean =>
+  kind === 'native' ||
+  e.status >= 500 ||
+  (e.status === 0 &&
+    (e.code === PlaybackErrorCodes.IO_NETWORK_CONNECTION_FAILED ||
+      e.code === PlaybackErrorCodes.IO_NETWORK_CONNECTION_TIMEOUT));
 
 export interface Player {
   /** Plays `url`; `startSec` = resume position (0 = start or live edge). */
@@ -64,6 +101,11 @@ export function createPlayer(
   let liveEnds = 0;
   let watchdog: Watchdog = RetryLogic.WATCHDOG_IDLE;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  const hosts = deps.hosts ?? NO_HOSTS;
+  /** The stream's address as loaded, and the servers to try for it. */
+  let origin = '';
+  let servers: string[] = [];
+  let at = 0;
 
   const drop = (): void => {
     clearTimeout(retryTimer);
@@ -92,6 +134,12 @@ export function createPlayer(
     start();
   };
 
+  /** Plays on server [i] of [servers] from the next (re)connect on. */
+  const useServer = (i: number): void => {
+    at = i;
+    if (req) req = { ...req, url: hosts.open(servers[i]!) };
+  };
+
   const later = (ms: number): void => {
     clearTimeout(retryTimer);
     retryTimer = setTimeout(reconnect, ms);
@@ -109,6 +157,7 @@ export function createPlayer(
         errored = false;
         last = 'ready';
         retries = 0;
+        hosts.markWorking(servers[at]!);
         cb.onState?.('ready');
         return;
       case 'ended':
@@ -122,6 +171,14 @@ export function createPlayer(
       case 'error': {
         errored = true;
         last = 'other';
+        if (serverDown(e.error, engineFor(origin))) {
+          hosts.markFailed(servers[at]!);
+          if (at < servers.length - 1) {
+            useServer(at + 1);
+            reconnect();
+            return;
+          }
+        }
         const delay = RetryLogic.errorRetryDelayMs(live, retries, e.error.status, e.error.code);
         if (delay === null) {
           cb.onState?.('failed');
@@ -130,6 +187,9 @@ export function createPlayer(
         }
         retries++;
         cb.onRetry?.('error', retries, RetryLogic.shownMax(live));
+        // Every retry tries the servers again, the last working one first.
+        servers = hosts.candidates(origin);
+        useServer(0);
         later(delay);
       }
     }
@@ -182,7 +242,10 @@ export function createPlayer(
       }
       if (mine !== gen) return; // overtaken by a newer load or release: never take a decoder
       factory = f;
-      req = { url, live, startSec };
+      origin = url;
+      servers = hosts.candidates(url);
+      at = 0;
+      req = { url: hosts.open(servers[0]!), live, startSec };
       start();
     },
     current: () => engine,

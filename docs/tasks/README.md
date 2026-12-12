@@ -50,6 +50,7 @@ JS service, HTTP layer, playlist store, M3U, Xtream, backup servers, several pla
 | [T-024](T-024-add-playlist.md) | Add-playlist screen and playlist management | #24 | ready-for-agent | T-011, T-021 |
 | [T-025](T-025-playlist-refresh.md) | Playlist refresh plans and startup loading | #25 | ready-for-agent | T-019 |
 | [T-026](T-026-demo-mode.md) | Demo mode (try without a playlist) | #26 | ready-for-agent | T-019 |
+| [T-086](T-086-connect-timeout.md) | HTTP connect timeout | #111 | ready-for-agent | – |
 
 ## M3 Main UI
 

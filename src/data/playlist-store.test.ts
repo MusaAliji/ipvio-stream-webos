@@ -14,6 +14,7 @@ import {
 } from './playlist-store';
 import { javaHashCode } from './java-hash';
 import { ANSWERS, type Answer, provider } from './fake-provider.test-util';
+import { candidates, markFailed, markWorking } from './host-failover';
 import { createM3uParser } from './m3u-parser';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
@@ -528,5 +529,59 @@ describe('playlist store with an Xtream login', () => {
     expect(await loading).toBe(false);
     expect(r.store.state.error).toBe(MSG_CANCEL);
     expect(r.net.api.open()).toBe(0);
+  });
+});
+
+describe('playlist store backup servers', () => {
+  const key = `xt_backup_${keyOf(URL_A)}`;
+  const LIVE = 'http://h/live/u/p/1.ts';
+
+  it('are saved with the main server, and failover applies while the playlist is added', async () => {
+    const { store, prefs } = make([]);
+    await store.setBackups(URL_A, ['b1.tld', '', 'http://H', 'b2.tld/']);
+    expect(JSON.parse(prefs().getString(key)!)).toEqual([
+      'http://h',
+      'http://b1.tld',
+      'http://b2.tld',
+    ]);
+    expect(store.backups(URL_A)).toEqual(['http://b1.tld', 'http://b2.tld']);
+    expect(candidates(LIVE)).toEqual([
+      LIVE,
+      'http://b1.tld/live/u/p/1.ts',
+      'http://b2.tld/live/u/p/1.ts',
+    ]);
+    // A cancelled or failed add drops its group
+    await store.clearPending();
+    expect(candidates(LIVE)).toEqual([LIVE]);
+    await store.setBackups(URL_A, ['', ' ']);
+    expect(prefs().getString(key)).toBeNull();
+    expect(store.backups(URL_A)).toEqual([]);
+  });
+
+  it('a saved playlist gets its group at start; remove drops it', async () => {
+    const first = make([{ body: LIST }]);
+    await first.store.setBackups(URL_A, ['b1.tld']);
+    await first.store.load(URL_A, { save: true });
+    const again = make([], { env: first.env });
+    await again.store.activate(0);
+    expect(candidates(LIVE)).toEqual([LIVE, 'http://b1.tld/live/u/p/1.ts']);
+    await again.store.remove(0);
+    expect(again.prefs().getString(key)).toBeNull();
+    expect(candidates(LIVE)).toEqual([LIVE]);
+  });
+
+  it('downServers lists the servers that were not reachable last time', async () => {
+    const { store } = make([]);
+    await store.setBackups(URL_A, ['b1.tld', 'b2.tld']);
+    markFailed('http://b2.tld/live/u/p/1.ts');
+    markWorking('http://h/x');
+    expect(store.downServers(URL_A)).toEqual(['http://b2.tld']);
+  });
+
+  it('an M3U playlist has no backup servers', async () => {
+    const { store, prefs } = make([]);
+    await store.setBackups(URL_M, ['b1.tld']);
+    expect(prefs().getString(`xt_backup_${keyOf(URL_M)}`)).toBeNull();
+    expect(candidates('http://h/list.m3u')).toEqual(['http://h/list.m3u']);
   });
 });

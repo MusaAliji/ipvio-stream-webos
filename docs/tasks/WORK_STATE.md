@@ -1,6 +1,18 @@
 # Work state
 
-- **Current task:** T-021 Xtream source (#21), branch `feat/T-021-xtream-source`, PR #109 into `dev`.
+- **Current task:** T-022 Xtream backup servers (#22), branch `feat/T-022-host-failover`, PR #110 into `dev`.
+- **Decisions (maintainer, 2026-12-12):** streams fail over per stream load (PARITY row "Backup servers during playback"); "visible in Diagnostics" = report hook + dev page `#playlist`; fields and state line to T-024/T-054, export/import to T-063; test seams: logic, `withFailover`, store, player.
+- **Done:** `src/logic/host-failover-logic.ts` (+ ported test), `src/data/host-failover.ts` (+ test), store `backups`/`setBackups`/`downServers`/`syncFailover` (`xt_backup_<hash>`, `xt_host_health` in `ipvio`), player `hosts` dep, `main.tsx` `withFailover(providerStream)`, dev page key 2. Docs: task file, CHANGELOG, PARITY (one row), ARCHITECTURE, notes in T-024, T-054, T-058, T-063.
+- **Test results:** PC: typecheck, lint, Vitest (63 files, 607 tests), `npm run package` pass. 55UR80: steps 1–4 pass; step 5 passes with mpegts.js and, after the native-error decision, with the native `<video>`; a dropping main server costs 120 s per request (no connect timeout). Emulator: **not run**.
+- **Review (two-axis, this session):** fixed: ARCHITECTURE rows, dev page address parsing. Not changed: details in the task file.
+- **Decisions after the device run (maintainer, 2026-12-12):** every native `<video>` error counts as server down (done, player test, passes on the 55UR80); the connect timeout is follow-up T-086 (#111).
+- **Open problems:** none in T-022; the connect timeout is T-086.
+- **TV state:** the agent removed the `ipvio` entry in `localStorage` (reset of the server state) and overwrote `dev_m3u_url` / `dev_backups` (old values not kept); `dev_playback_streams` was empty and is removed again. The clean PR build is installed.
+- **Next step:** maintainer reviews PR #110.
+
+## Previous task
+
+- **T-021 Xtream source (#21), branch `feat/T-021-xtream-source`, merged into `dev` (PR #109).**
 - **Decisions (maintainer, 2026-12-12):** movies and series that arrive while the channels load wait in memory as M3U lines (`shortcut:`); own streaming JSON reader; `ProviderInfo` and `ProviderLogic.sameName` to T-029, `episodeList` to T-023; device run with a synthetic Xtream server by the agent, a real account by the maintainer; progress counts the parsing of waiting parts (ends above the list size).
 - **Done:** `src/logic/xtream-logic.ts`, `json-list-reader.ts`, `provider-logic.ts` (+ tests), `src/data/xtream-api.ts` (+ test, fake provider `fake-provider.test-util.ts`), store: get.php → player_api.php fallback, `xt_api_<hash>`, non-M3U and cut-list checks, `fetchOrder`; dev page `#playlist` progress line. Docs: task file, CHANGELOG, ARCHITECTURE, PARITY (two rows, approved), notes in T-023 and T-029.
 - **Review (two-axis, this session):** fixed: requests started after a failed or cancelled `write`; a waiting part held twice while parsed. Not changed: details in the task file.
@@ -8,9 +20,8 @@
 - **Open problems:**
   - A real provider account on the 55UR80 (maintainer, device steps in the task file).
   - Chromium 53 / Node 0.12: the JSON reader and parallel service requests are unmeasured (T-082).
-- **Next step:** maintainer reviews and merges PR #109; runs a real Xtream account (device steps in the PR).
 
-## Previous task
+## Task before T-021
 
 - **T-020 M3U parser and M3U URL source (#20), branch `feat/T-020-m3u-source`, merged into `dev` (PR #108).**
 - **Decisions (maintainer, 2026-12-12):** episodes stay plain arrays (no `EpisodeTable`); parse side of `CatchupLogic` + `pl_<hash>.cu` written after each parse (rest in T-039); device run with a synthetic 100,000-entry list, agent may install; test seams: parser API, logic modules, store with the real parser; `LoadLogic.FACTOR` 2.3 on webOS (PARITY row "Playlist size limit"); the series key follows Android's ICU regex classes (protected area, approved after the review).

@@ -15,6 +15,7 @@ export interface HttpRequest {
   body?: string;
   /** No answer and no body bytes for this long fails the request. Default 15 s (Android `Net.base` read timeout). */
   timeoutMs?: number;
+  // shortcut: no separate connect timeout, so a host that drops packets fails only after this; T-086 (#111) adds one.
 }
 
 export interface HttpHead {

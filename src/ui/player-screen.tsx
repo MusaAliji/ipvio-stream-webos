@@ -6,7 +6,10 @@ import { fmtTime, playbackErrorText } from '../logic/player-logic';
 import { onVisibility } from '../platform/lifecycle';
 import { KEY } from '../platform/keys';
 import { RetryLogic } from '../logic/retry-logic';
-import { createPlayer, type Player, type PlayerState } from '../player/player';
+import { createPlayer, type Player, type PlayerState, type StreamHosts } from '../player/player';
+import { loadEngine } from '../player/engines';
+import { onOnline } from '../platform/network';
+import { candidates, markFailed, markWorking } from '../data/host-failover';
 import { playUrl } from '../data/tls-fallback';
 import { saveProgress } from '../data/watch';
 import type { KeyValueStore } from '../platform/storage';
@@ -18,6 +21,9 @@ import { Look } from './look';
 import { OptionPopup } from './overlays';
 import { PT } from './tokens';
 import './player-screen.css';
+
+/** Backup servers (Android `HostFailover.DataSourceWrapper`), then the TLS fallback for the chosen server. */
+const HOSTS: StreamHosts = { candidates, markWorking, markFailed, open: playUrl };
 
 /**
  * The player screen, a skeleton of Android `PlayerScreen.kt`: the video in the
@@ -121,20 +127,24 @@ export function PlayerScreen({
 
   // One player per stream; leaving the screen frees the decoder.
   useEffect(() => {
-    const p = createPlayer(stage.current!, {
-      onState(s) {
-        setState(s);
-        if (s !== 'ready') return;
-        setMsg(null);
-        // A reconnect gets a fresh, autoplaying <video>: keep the user's pause, and never play while hidden.
-        if (!wantPlay.current || hidden.current) engine()?.pause();
+    const p = createPlayer(
+      stage.current!,
+      {
+        onState(s) {
+          setState(s);
+          if (s !== 'ready') return;
+          setMsg(null);
+          // A reconnect gets a fresh, autoplaying <video>: keep the user's pause, and never play while hidden.
+          if (!wantPlay.current || hidden.current) engine()?.pause();
+        },
+        onRetry: (reason, n, max) => setMsg([RetryLogic.message(reason, n, max)]),
+        onFail: (e) =>
+          setMsg([playbackErrorText(e.code, e.status, req.live), 'Zurück mit der Zurück-Taste.']),
       },
-      onRetry: (reason, n, max) => setMsg([RetryLogic.message(reason, n, max)]),
-      onFail: (e) =>
-        setMsg([playbackErrorText(e.code, e.status, req.live), 'Zurück mit der Zurück-Taste.']),
-    });
+      { loadEngine, onOnline, hosts: HOSTS },
+    );
     player.current = p;
-    void p.load(playUrl(req.url), req.live, req.startMs / 1000);
+    void p.load(req.url, req.live, req.startMs / 1000);
     const tick = setInterval(() => save(), SAVE_MS);
     return () => {
       clearInterval(tick);
@@ -182,7 +192,7 @@ export function PlayerScreen({
       // Reload: a failed stream starts with a fresh retry count (Android `prepare()`); live has no
       // "seek to the live edge" in the engine interface, so it reloads to get there (Android `seekToDefaultPosition`).
       if (req.live || stateRef.current === 'failed')
-        void p.load(playUrl(req.url), req.live, req.live ? 0 : resumeAt);
+        void p.load(req.url, req.live, req.live ? 0 : resumeAt);
       else engine()?.play();
     });
   }, [req.url, req.live]);

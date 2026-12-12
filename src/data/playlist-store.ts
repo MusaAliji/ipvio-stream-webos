@@ -1,3 +1,4 @@
+import { HostFailoverLogic } from '../logic/host-failover-logic';
 import { LangTagLogic } from '../logic/lang-tag-logic';
 import { LinePump } from '../logic/line-pump';
 import { LoadLogic, type Pending } from '../logic/load-logic';
@@ -20,6 +21,7 @@ import { type Heap, heap as jsHeap } from '../platform/memory';
 import type { KeyValueStore } from '../platform/storage';
 import { catchupFile, saveParsed } from './catchup';
 import { ChunkWriter, dropUnfinished, openFile, removeFile } from './chunk-file';
+import { health, initHostFailover, setGroups } from './host-failover';
 import { javaHashCode } from './java-hash';
 import { uaFor } from './playlist-ua';
 import { openPrefs } from './prefs';
@@ -41,8 +43,8 @@ import { createXtreamApi, type XtreamApi } from './xtream-api';
  *
  * The parser comes in through [PlaylistStoreDeps.parser] (the app passes the M3U parser,
  * `src/data/m3u-parser.ts`). An Xtream login whose get.php fails, is no list or arrives cut off
- * loads through player_api.php instead (`src/data/xtream-api.ts`). Not here yet: backup servers (T-022); several
- * playlists, sublists and content modes (T-023); the language question and `askRequested` (T-024);
+ * loads through player_api.php instead (`src/data/xtream-api.ts`). Backup servers of an Xtream login
+ * are saved here and handed to `src/data/host-failover.ts`. Not here yet: several playlists, sublists and content modes (T-023); the language question and `askRequested` (T-024);
  * read-ahead at start and the refresh plans (T-025); demo mode (T-026); Stalker (T-061).
  */
 
@@ -159,6 +161,8 @@ const binName = (u: string) => `pl_${keyOf(u)}.bin`;
 const gzName = (u: string) => `pl_${keyOf(u)}.m3u.gz`;
 /** Android `apiKey`: this login loads through player_api.php, get.php failed before. */
 const apiKey = (u: string) => `xt_api_${keyOf(u)}`;
+/** Android `backupKey`: `[main server, backup…]` of an Xtream login. */
+const backupKey = (u: string) => `xt_backup_${keyOf(u)}`;
 
 /** Download stopped before the end: retried like a lost connection, never stored. */
 class IncompleteDownload extends Error {}
@@ -309,6 +313,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     const old = p.getString('url');
     if (lists.length === 0 && old !== null) lists.push({ name: hostOf(old), url: old });
     active = Math.min(Math.max(p.getInt('active', 0), 0), Math.max(lists.length - 1, 0));
+    initHostFailover(d.prefs);
+    syncFailover();
     if (enc === null && lists.length > 0) await persist();
   }
 
@@ -336,6 +342,43 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     return persisting;
   }
 
+  // ---------------------------------------------------------------- backup servers (Xtream)
+
+  /** Playlist URL passed to [setBackups] that may not be in [lists] yet (new playlist while it loads). */
+  let adding: string | null = null;
+
+  /** Saved `[main, backup…]` of [u], null when none or unreadable. */
+  function savedGroup(u: string): string[] | null {
+    try {
+      const a: unknown = JSON.parse(prefs().getString(backupKey(u)) ?? 'null');
+      if (Array.isArray(a) && a.length > 0 && a.every((x) => typeof x === 'string')) return a;
+    } catch {
+      /* unreadable: treated as none, like Android's runCatching */
+    }
+    return null;
+  }
+
+  /**
+   * Hands the groups to the failover: one per Xtream playlist (plus [adding]), also for playlists
+   * without backups, so their requests never go to another playlist's servers. Saved groups of
+   * playlists that no longer exist (a failed add, a changed password) are ignored.
+   */
+  function syncFailover(): void {
+    const urls = lists.map((l) => l.url);
+    if (adding !== null && !urls.includes(adding)) urls.push(adding);
+    setGroups(
+      urls.flatMap((u) => {
+        const base = XtreamLogic.fromUrl(u)?.base;
+        return base === undefined ? [] : [savedGroup(u) ?? [base]];
+      }),
+    );
+  }
+
+  /** Saved backup servers of an Xtream playlist (without the main server), otherwise empty. */
+  function backups(u: string): string[] {
+    return savedGroup(u)?.slice(1) ?? [];
+  }
+
   // ---------------------------------------------------------------- remembered load job
 
   async function pending(): Promise<Pending | null> {
@@ -353,6 +396,15 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     else if (token !== null) e.putString('pending_enc', token).remove('pending');
     else e.putString('pending', text).remove('pending_enc');
     e.commit(); // at once: a crash right afterwards must not lose it
+  }
+
+  async function clearPending(): Promise<void> {
+    await writePending(null);
+    // A finished or cancelled add no longer needs its own failover group (see [adding])
+    if (adding !== null) {
+      adding = null;
+      syncFailover();
+    }
   }
 
   async function failPending(msg: string): Promise<void> {
@@ -869,7 +921,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       active = lists.length - 1;
     }
     await persist();
-    await writePending(null);
+    syncFailover();
+    await clearPending();
   }
 
   async function loadInner(url: string, o: LoadOptions): Promise<boolean> {
@@ -1004,15 +1057,18 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await persist();
     },
 
-    /** Removes a playlist and its stored files (refresh plans, backup servers and "Also show" follow with T-022 to T-025). */
+    /** Removes a playlist, its stored files and backup servers (refresh plans and "Also show" follow with T-023 to T-025). */
     async remove(i: number): Promise<void> {
       await init();
       if (i < 0 || i >= lists.length) return;
       const u = lists[i]!.url;
       await deleteFiles(u);
+      prefs().edit().remove(backupKey(u)).apply();
+      if (adding === u) adding = null;
       lists = lists.filter((_, k) => k !== i);
       active = Math.min(Math.max(active, 0), Math.max(lists.length - 1, 0));
       await persist();
+      syncFailover();
       if (lists.length === 0) {
         loaded = null;
         set({});
@@ -1020,7 +1076,33 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     },
 
     pending,
-    clearPending: () => writePending(null),
+    clearPending,
+
+    backups,
+
+    /**
+     * Saves the backup servers of an Xtream playlist (empty and invalid entries are dropped, any
+     * number), as `[main server, backup…]` so failover also applies while it is being added.
+     */
+    async setBackups(url: string, list: readonly string[]): Promise<void> {
+      await init();
+      const base = XtreamLogic.fromUrl(url)?.base;
+      if (base === undefined) return;
+      adding = url;
+      const g = HostFailoverLogic.group(base, list);
+      const e = prefs().edit();
+      if (g.length > 1) e.putString(backupKey(url), JSON.stringify(g));
+      else e.remove(backupKey(url));
+      e.apply();
+      syncFailover();
+    },
+
+    /** Servers of this playlist (main and backups) that were not reachable last time. */
+    downServers(url: string): string[] {
+      const base = XtreamLogic.fromUrl(url)?.base;
+      if (base === undefined) return [];
+      return [base, ...backups(url)].filter((h) => health(h)?.ok === false);
+    },
 
     typeCounts(url: string): TypeCounts | null {
       return PlaylistCountLogic.decode(prefs().getString(`cnt_${keyOf(url)}`));

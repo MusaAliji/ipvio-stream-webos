@@ -17,6 +17,10 @@ Port diagnostics and playlist diagnostics; capture crashes with `window.onerror`
 
 - The "Continue watching" log is `resumeLog(store, profile).lines()` (`src/data/watch.ts`, `ipvio_resumelog`); port `ResumeLog.display` (translate the message after the time stamp).
 
+## Notes from T-022
+
+- "Backup server used because the first one did not answer" is reported by `withFailover` (`src/data/host-failover.ts`, second argument, `console.warn` by default; `main.tsx` passes none yet): pass `Diag.report`. The playlist diagnostics can show `store.downServers(url)`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Diag.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Diag.kt)

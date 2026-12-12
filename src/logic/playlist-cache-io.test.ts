@@ -123,7 +123,11 @@ function dataOut() {
     int(b.length);
     bytes.push(...b);
   };
-  return { int, str, done: () => [new Uint8Array(bytes)] };
+  const raw = (b: number[]) => {
+    int(b.length);
+    bytes.push(...b);
+  };
+  return { int, str, raw, done: () => [new Uint8Array(bytes)] };
 }
 
 describe('PlaylistCacheIO', () => {
@@ -221,6 +225,49 @@ describe('PlaylistCacheIO', () => {
       ]),
     );
     expect(c.hidden).toBeNull();
+  });
+
+  it('codes UTF-8 like TextEncoder and TextDecoder', async () => {
+    const texts = [
+      'Größe',
+      'العربية',
+      '日本語',
+      'emoji 😀 x',
+      'lone \ud800 end',
+      'a'.repeat(5000) + 'ü',
+    ];
+    const list = texts.map((title, k) =>
+      item({ id: String(k), kind: 'LIVE', title, url: 'u', group: 'G' }),
+    );
+    const expected = texts.map((t) => new TextDecoder().decode(new TextEncoder().encode(t)));
+    for (const size of [3, 1 << 20]) {
+      const chunks = write('http://a', list, [], new Map(), null, new Map(), new Set(), size);
+      const c = (await readCache(source(chunks), 'http://a', new Set()))!;
+      expect(
+        c.items.map((i) => i.title),
+        String(size),
+      ).toEqual(expected);
+    }
+    // broken bytes are replaced as TextDecoder does
+    const bad = [0x41, 0xc3, 0x28, 0xe2, 0x82, 0xed, 0xa0, 0x80, 0xf0, 0x9f, 0x98, 0x80];
+    const o = dataOut();
+    o.int(3);
+    o.str('http://a');
+    o.int(0);
+    o.int(0);
+    o.int(1);
+    o.str('1');
+    o.int(0);
+    o.raw(bad);
+    o.int(-1);
+    o.str('u');
+    o.str(null);
+    o.str('G');
+    o.str(null);
+    o.str(null);
+    o.int(0);
+    const c = (await readCache(source(o.done()), 'http://a', new Set()))!;
+    expect(c.items[0]!.title).toBe(new TextDecoder().decode(new Uint8Array(bad)));
   });
 
   it('keeps the added date (v6) and defaults to 0', async () => {

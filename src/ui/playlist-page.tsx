@@ -92,6 +92,8 @@ export function PlaylistPage() {
       profile: 0,
     });
     let hideTr = false;
+    // The last list read stays in memory, so its size shows in a heap snapshot (DevTools `Runtime.getHeapUsage`).
+    let kept: unknown = null;
     let busy = false;
     const logLine = (s: string) =>
       setLog((l) => [`${new Date().toLocaleTimeString()} ${s}`, ...l].slice(0, 16));
@@ -137,7 +139,9 @@ export function PlaylistPage() {
       else if (e.keyCode === KEY.Green)
         run(`Read cache${hideTr ? ' without tr' : ''}`, async () => {
           const t0 = performance.now();
+          kept = null;
           const c = await store.readCache(URL, new Set(hideTr ? ['tr'] : []));
+          kept = c;
           const t1 = performance.now();
           if (!c) return 'no cache';
           return `${c.items.length} items (${[...c.counts].map(([k, v]) => `${k} ${v}`).join(', ')}) read in ${Math.round(t1 - t0)} ms`;
@@ -181,7 +185,9 @@ export function PlaylistPage() {
           const large = indexedDbLargeStore();
           const keys = (await large.keys()).filter((k) => k.startsWith(`pl_${keyOf(URL)}`));
           for (const k of keys) await large.delete(k);
-          return `${keys.length} keys deleted`;
+          const released = kept !== null;
+          kept = null;
+          return `${keys.length} keys deleted${released ? ', the list read last released' : ''}`;
         });
     };
     window.addEventListener('keydown', onKey);

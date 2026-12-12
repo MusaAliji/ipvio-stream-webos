@@ -41,6 +41,64 @@ export class CacheCorrupt extends Error {}
 
 export const corrupt = () => new CacheCorrupt('Zwischenspeicher beschädigt');
 
+// ------------------------------------------------------------------ UTF-8
+// Coded here, byte by byte: on the 55UR80 one `TextEncoder.encode` call costs about 80 µs and one
+// `TextDecoder.decode` about 38 µs, which made 100,000 entries (a million short texts) take
+// 51 s to write and 25 s to read. `TextDecoder` stays for long texts and broken bytes.
+
+/** Bytes of [s] in UTF-8; a lone surrogate becomes U+FFFD, as with `TextEncoder`. */
+function utf8Length(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n++;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && isLow(s.charCodeAt(i + 1))) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
+/** Longer texts go through `TextDecoder`, where one call is cheap next to the work. */
+const MANUAL_MAX = 4096;
+const decoder = new TextDecoder();
+/** UTF-16 units of one text; at most one per byte. */
+const units = new Uint16Array(MANUAL_MAX);
+
+/** [b] from [p] to [end] as UTF-8; broken bytes are replaced as `TextDecoder` does. */
+function decodeUtf8(b: Uint8Array, p: number, end: number): string {
+  if (end - p > MANUAL_MAX) return decoder.decode(b.subarray(p, end));
+  let k = 0;
+  const cont = (k: number) => k < end && (b[k]! & 0xc0) === 0x80;
+  for (let i = p; i < end;) {
+    const c = b[i]!;
+    if (c < 0x80) {
+      units[k++] = c;
+      i++;
+    } else if (c >= 0xc2 && c < 0xe0 && cont(i + 1)) {
+      units[k++] = ((c & 31) << 6) | (b[i + 1]! & 63);
+      i += 2;
+    } else if (c >= 0xe0 && c < 0xf0 && cont(i + 1) && cont(i + 2)) {
+      const cp = ((c & 15) << 12) | ((b[i + 1]! & 63) << 6) | (b[i + 2]! & 63);
+      if (cp < 0x800 || (cp >= 0xd800 && cp <= 0xdfff)) return decoder.decode(b.subarray(p, end));
+      units[k++] = cp;
+      i += 3;
+    } else if (c >= 0xf0 && c < 0xf5 && cont(i + 1) && cont(i + 2) && cont(i + 3)) {
+      const cp =
+        ((c & 7) << 18) | ((b[i + 1]! & 63) << 12) | ((b[i + 2]! & 63) << 6) | (b[i + 3]! & 63);
+      if (cp < 0x10000 || cp > 0x10ffff) return decoder.decode(b.subarray(p, end));
+      units[k++] = 0xd800 + ((cp - 0x10000) >> 10);
+      units[k++] = 0xdc00 + ((cp - 0x10000) & 1023);
+      i += 4;
+    } else return decoder.decode(b.subarray(p, end));
+  }
+  return String.fromCharCode.apply(null, units.subarray(0, k) as unknown as number[]);
+}
+
 // ------------------------------------------------------------------ writing
 
 class Out {
@@ -48,29 +106,25 @@ class Out {
   chunks: Uint8Array[] = [];
   private buf: Uint8Array;
   private pos = 0;
-  private readonly enc = new TextEncoder();
 
   constructor(private readonly size: number) {
     this.buf = new Uint8Array(size);
   }
 
-  bytes(b: Uint8Array): void {
-    let off = 0;
-    while (off < b.length) {
-      const n = Math.min(b.length - off, this.size - this.pos);
-      this.buf.set(b.subarray(off, off + n), this.pos);
-      this.pos += n;
-      off += n;
-      if (this.pos === this.size) {
-        this.chunks.push(this.buf);
-        this.buf = new Uint8Array(this.size);
-        this.pos = 0;
-      }
+  private byte(v: number): void {
+    this.buf[this.pos++] = v;
+    if (this.pos === this.size) {
+      this.chunks.push(this.buf);
+      this.buf = new Uint8Array(this.size);
+      this.pos = 0;
     }
   }
 
   int(v: number): void {
-    this.bytes(new Uint8Array([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
+    this.byte((v >>> 24) & 255);
+    this.byte((v >>> 16) & 255);
+    this.byte((v >>> 8) & 255);
+    this.byte(v & 255);
   }
 
   long(v: number): void {
@@ -81,9 +135,26 @@ class Out {
 
   str(s: string | null): void {
     if (s === null) return this.int(-1);
-    const b = this.enc.encode(s);
-    this.int(b.length);
-    this.bytes(b);
+    this.int(utf8Length(s));
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i);
+      if (c < 0x80) this.byte(c);
+      else if (c < 0x800) {
+        this.byte(0xc0 | (c >> 6));
+        this.byte(0x80 | (c & 63));
+      } else if (c >= 0xd800 && c <= 0xdbff && isLow(s.charCodeAt(i + 1))) {
+        const cp = 0x10000 + ((c - 0xd800) << 10) + (s.charCodeAt(++i) - 0xdc00);
+        this.byte(0xf0 | (cp >> 18));
+        this.byte(0x80 | ((cp >> 12) & 63));
+        this.byte(0x80 | ((cp >> 6) & 63));
+        this.byte(0x80 | (cp & 63));
+      } else {
+        if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
+        this.byte(0xe0 | (c >> 12));
+        this.byte(0x80 | ((c >> 6) & 63));
+        this.byte(0x80 | (c & 63));
+      }
+    }
   }
 
   /** The full chunks so far; with [last] also the rest. */
@@ -175,6 +246,8 @@ export function* writeCache(
 }
 
 // ------------------------------------------------------------------ reading
+// Lists grow by index, not `push`: the legacy build's core-js replaces `Array.prototype.push` on
+// every Chrome (its V8 length check fails), and that version cost seconds per 100,000 entries on the 55UR80.
 
 /** Thrown inside a read step when a value runs past the loaded chunks. */
 const UNDERFLOW = { underflow: true };
@@ -183,7 +256,6 @@ class In {
   buf = new Uint8Array(0);
   pos = 0;
   private next = 0;
-  private readonly dec = new TextDecoder();
 
   constructor(private readonly src: ChunkSource) {}
 
@@ -233,7 +305,7 @@ class In {
   str(): string | null {
     const n = this.len();
     if (n < 0) return null;
-    const s = this.dec.decode(this.buf.subarray(this.pos, this.pos + n));
+    const s = decodeUtf8(this.buf, this.pos, this.pos + n);
     this.pos += n;
     return s;
   }
@@ -272,7 +344,7 @@ function head(r: In, url: string): Head | null {
   if (version < 3 || version > 6) return null;
   if (r.str() !== url.trim()) return null;
   const epg: string[] = [];
-  for (let k = r.count(); k > 0; k--) epg.push(r.str() ?? '');
+  for (let k = r.count(); k > 0; k--) epg[epg.length] = r.str() ?? '';
   const order = new Map<string, number>();
   for (let k = r.count(); k > 0; k--) {
     const key = r.str() ?? '';
@@ -344,17 +416,17 @@ function readItem(
       const vu = r.str() ?? '';
       const label = pool.of(r.str() ?? '');
       const vq = pool.ofOrNull(r.str());
-      vars.push({ url: vu, label, quality: vq, lang: pool.ofOrNull(r.str()) });
+      vars[vars.length] = { url: vu, label, quality: vq, lang: pool.ofOrNull(r.str()) };
     }
     // Older caches hold single sources as a list: dropped as the parser does (saves memory)
-    episodes.push({
+    episodes[episodes.length] = {
       season,
       num,
       title: et,
       url: eu,
       variants: vars.length > 1 ? vars : [],
       quality: eq,
-    });
+    };
   }
   const added = version >= 6 ? r.long() : 0;
   if (lang === null) {
@@ -423,7 +495,7 @@ export async function readCache(
         start = r.pos;
         const [lang, it] = readItem(r, h.version, pool, hidden);
         counts.set(lang, (counts.get(lang) ?? 0) + 1);
-        if (it) items.push(it);
+        if (it) items[items.length] = it;
         if (check && k % 2000 === 1999) check();
       }
     } catch (e) {

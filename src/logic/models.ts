@@ -50,16 +50,22 @@ export interface Item {
 export function item(
   p: Pick<Item, 'id' | 'kind' | 'title' | 'url' | 'group'> & Partial<Item>,
 ): Item {
+  // Fields written out: Babel lowers object spread for Chromium 53 into a slow helper, and the
+  // parser builds one item per entry.
   return {
-    year: null,
-    logo: null,
-    episodes: [],
-    quality: null,
-    tvgId: null,
-    lang: '?',
-    src: 0,
-    added: 0,
-    ...p,
+    id: p.id,
+    kind: p.kind,
+    title: p.title,
+    year: p.year ?? null,
+    url: p.url,
+    logo: p.logo ?? null,
+    group: p.group,
+    episodes: p.episodes ?? [],
+    quality: p.quality ?? null,
+    tvgId: p.tvgId ?? null,
+    lang: p.lang ?? '?',
+    src: p.src ?? 0,
+    added: p.added ?? 0,
   };
 }
 

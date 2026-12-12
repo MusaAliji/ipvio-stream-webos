@@ -1,0 +1,343 @@
+import { describe, expect, it } from 'vitest';
+import { item, type Item, type Kind } from '../logic/models';
+import type { HttpHead, HttpRequest, HttpSink } from '../platform/http';
+import { type LargeStore, memoryLargeStore } from '../platform/large-store';
+import { type KeyValueStore, memoryStore } from '../platform/storage';
+import {
+  createPlaylistStore,
+  keyOf,
+  MSG_CANCEL,
+  MSG_INCOMPLETE,
+  MSG_TOO_BIG,
+  type ParserFactory,
+  type PlaylistStoreDeps,
+} from './playlist-store';
+import { openPrefs } from './prefs';
+import type { Secrets } from './secrets';
+
+// Behaviour of Android `PlaylistStore.kt` (1.4.8 `f4a0360`) through the store's interface. Android
+// has no test for the store; the M3U parser is T-020, so a line parser "KIND|lang|title|url" stands in.
+
+const URL_A = 'http://h/get.php?username=u&password=p';
+const LIST =
+  [
+    '#EXTM3U',
+    'LIVE|de|Das Erste|http://h/1',
+    'LIVE|tr|TRT 1|http://h/2',
+    'MOVIE|de|Matrix|http://h/3',
+    'SERIES|en|Lost|http://h/4',
+  ].join('\n') + '\n';
+
+const parser: ParserFactory = (hidden, check) => {
+  const items: Item[] = [];
+  const counts = new Map<string, number>();
+  const bytes = new Map<string, number>();
+  let n = 0;
+  let shown = 0;
+  return {
+    line(l) {
+      if (l === '' || l.startsWith('#')) return;
+      const [kind, lang, title, url] = l.split('|') as [Kind, string, string, string];
+      counts.set(lang, (counts.get(lang) ?? 0) + 1);
+      bytes.set(lang, (bytes.get(lang) ?? 0) + l.length);
+      if (!hidden.has(lang)) shown += l.length;
+      if (++n % 2000 === 0) check(shown);
+      if (!hidden.has(lang)) items.push(item({ id: url, kind, title, url, group: 'G', lang }));
+    },
+    end: () => ({ items, epgUrls: ['http://epg'], counts, bytes }),
+  };
+};
+
+const secrets = (canEncrypt = true): Secrets => ({
+  plainFallback: !canEncrypt,
+  encrypt: (s) => Promise.resolve(canEncrypt ? 'v1:' + s : null),
+  decrypt: (t) =>
+    Promise.resolve(t.startsWith('v1:') && !t.startsWith('v1:BAD') ? t.slice(3) : null),
+});
+
+interface Reply {
+  status?: number;
+  body?: string | Uint8Array;
+  /** Content-Type; default audio/x-mpegurl. */
+  type?: string;
+  /** Content-Length to announce; default the body length, -1 = none. */
+  length?: number;
+  error?: Error;
+  /** Never ends until cancelled. */
+  hang?: boolean;
+}
+
+function network(replies: Reply[]) {
+  const calls: HttpRequest[] = [];
+  const stream = (req: HttpRequest, sink: HttpSink) => {
+    calls.push(req);
+    const r = replies.shift() ?? { error: new Error('offline') };
+    let cancel = () => {};
+    const done = (async (): Promise<HttpHead> => {
+      await Promise.resolve();
+      if (r.error) throw r.error;
+      const head: HttpHead = {
+        status: r.status ?? 200,
+        headers: { 'content-type': r.type ?? 'audio/x-mpegurl' },
+        url: req.url,
+        via: 'browser',
+      };
+      sink.onHead?.(head);
+      const b =
+        typeof r.body === 'string' || r.body === undefined
+          ? new TextEncoder().encode(r.body ?? '')
+          : r.body;
+      for (let i = 0; i < b.length; i += 7) {
+        sink.onChunk(b.subarray(i, i + 7));
+        sink.onProgress?.(Math.min(i + 7, b.length), r.length ?? b.length);
+      }
+      if (r.hang)
+        await new Promise((_, reject) => {
+          cancel = () => reject(Object.assign(new Error('Cancelled'), { name: 'AbortError' }));
+        });
+      return head;
+    })();
+    return { done, cancel: () => cancel() };
+  };
+  return { stream, calls };
+}
+
+interface Env {
+  prefs: KeyValueStore;
+  large: LargeStore;
+}
+
+function make(replies: Reply[], o: Partial<PlaylistStoreDeps> & { env?: Env } = {}) {
+  const env = o.env ?? { prefs: memoryStore(), large: memoryLargeStore() };
+  const net = network(replies);
+  const reports: string[] = [];
+  const store = createPlaylistStore({
+    prefs: env.prefs,
+    large: env.large,
+    secrets: secrets(),
+    parser,
+    stream: net.stream,
+    appVersion: '0.1.0',
+    profile: 0,
+    heap: () => null,
+    gzip: true,
+    sleep: () => Promise.resolve(),
+    report: (m) => reports.push(m),
+    ...o,
+  });
+  return { store, env, net, reports, prefs: () => openPrefs(env.prefs, 'ipvio', 0) };
+}
+
+const titles = (items: readonly Item[] | undefined) => (items ?? []).map((i) => i.title);
+const hideLangs = (env: Env, hidden: string) =>
+  openPrefs(env.prefs, 'ipvio_lang', 0).edit().putString('hidden', hidden).apply();
+
+describe('playlist store', () => {
+  it('adds a playlist: loads, saves it encrypted, stores counts and the cache', async () => {
+    const { store, net, prefs } = make([{ body: LIST }]);
+    expect(await store.load(URL_A, { save: true })).toBe(true);
+    expect(titles(store.loaded?.items)).toEqual(['Das Erste', 'TRT 1', 'Matrix', 'Lost']);
+    expect(store.lists).toEqual([{ name: 'h', url: URL_A }]);
+    expect(store.active).toBe(0);
+    expect(prefs().getString('lists_enc')).toBe(
+      'v1:' + JSON.stringify([{ name: 'h', url: URL_A }]),
+    );
+    expect(prefs().getString('lists')).toBeNull();
+    expect(await store.pending()).toBeNull();
+    expect(store.typeCounts(URL_A)).toEqual({ live: 2, movies: 1, series: 1 });
+    expect(store.loaded?.epg).toEqual(['http://epg', 'http://h/xmltv.php?username=u&password=p']);
+    expect(net.calls[0]!.headers!['User-Agent']).toBe('VLC/3.0.21 LibVLC/3.0.21');
+    expect(net.calls[0]!.timeoutMs).toBe(120_000);
+    expect((await store.readHeader(URL_A))?.counts).toEqual(
+      new Map([
+        ['de', 2],
+        ['tr', 1],
+        ['en', 1],
+      ]),
+    );
+  });
+
+  it('the cache survives a restart and loads without network', async () => {
+    const first = make([{ body: LIST }]);
+    await first.store.load(URL_A, { save: true });
+    const second = make([], { env: first.env });
+    await second.store.init();
+    expect(second.store.savedUrl()).toBe(URL_A);
+    expect(await second.store.load(URL_A, { skipNetworkWhenCached: true })).toBe(true);
+    expect(titles(second.store.loaded?.items)).toEqual(['Das Erste', 'TRT 1', 'Matrix', 'Lost']);
+    expect(second.net.calls).toEqual([]);
+  });
+
+  it('hidden languages are not loaded but counted, and a changed selection re-parses the stored whole list', async () => {
+    const { store, env, net } = make([{ body: LIST }]);
+    hideLangs(env, 'tr');
+    await store.load(URL_A, { save: true });
+    expect(titles(store.loaded?.items)).toEqual(['Das Erste', 'Matrix', 'Lost']);
+    expect(store.loaded?.counts.get('tr')).toBe(1);
+    expect((await store.readHeader(URL_A))?.hidden).toEqual(new Set(['tr']));
+    hideLangs(env, 'de,en');
+    expect(await store.reapplyLanguages()).toBe(true);
+    expect(titles(store.loaded?.items)).toEqual(['TRT 1']);
+    expect(net.calls.length).toBe(1); // no second download
+    expect((await store.readHeader(URL_A))?.hidden).toEqual(new Set(['de', 'en']));
+  });
+
+  it('a failed add stays remembered with its message; the list is unchanged', async () => {
+    const { store } = make([{ status: 404 }]);
+    expect(await store.load(URL_A, { save: true })).toBe(false);
+    expect(store.state.error).toBe('Playlist nicht gefunden (404). Adresse prüfen.');
+    expect(store.lists).toEqual([]);
+    expect(await store.pending()).toEqual({
+      url: URL_A,
+      state: 'fail',
+      attempts: 1,
+      msg: 'Playlist nicht gefunden (404). Adresse prüfen.',
+    });
+  });
+
+  it('a lost connection is retried from the start', async () => {
+    const { store, net } = make([{ error: new Error('reset') }, { body: LIST }]);
+    expect(await store.load(URL_A, { save: true })).toBe(true);
+    expect(net.calls.length).toBe(2);
+    expect(titles(store.loaded?.items).length).toBe(4);
+  });
+
+  it('a cut-off download is never stored', async () => {
+    const short = make([1, 2, 3].map(() => ({ body: LIST, length: LIST.length + 10 })));
+    expect(await short.store.load(URL_A, { save: true })).toBe(false);
+    expect(short.store.state.error).toBe(MSG_INCOMPLETE);
+    expect(short.net.calls.length).toBe(3);
+    expect(await short.store.readHeader(URL_A)).toBeNull();
+    // without a size: the end shows the cut (an entry without its address)
+    const cut = make([1, 2, 3].map(() => ({ body: LIST + '#EXTINF:-1,X\n', length: -1 })));
+    expect(await cut.store.load(URL_A)).toBe(false);
+    expect(cut.store.state.error).toBe(MSG_INCOMPLETE);
+  });
+
+  it('stops before memory runs out and asks next time', async () => {
+    const big =
+      '#EXTM3U\n' +
+      Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const { store } = make([{ body: big }], {
+      heap: () => ({ used: 900_000_000, limit: 1_000_000_000 }),
+    });
+    expect(await store.load(URL_A, { save: true })).toBe(false);
+    expect(store.state.error).toBe(MSG_TOO_BIG);
+    expect(store.askNext).toBe(true);
+    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 0.65));
+  });
+
+  it('stops on the shown bytes when the heap reading is frozen (webOS 25)', async () => {
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    // budget 40,000 bytes; 2,000 lines are about 48,000
+    const frozen = () => ({ used: 10_000_000, limit: 65_000 });
+    const { store } = make([{ body: big }], { heap: frozen });
+    expect(await store.load(URL_A, { save: true })).toBe(false);
+    expect(store.state.error).toBe(MSG_TOO_BIG);
+  });
+
+  it('a cache too big for the budget is not read', async () => {
+    // long enough for the guard to run on the stored whole list too
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const first = make([{ body: big }]);
+    await first.store.load(URL_A, { save: true });
+    const small = make([], { env: first.env, heap: () => ({ used: 0, limit: 65_000 }) });
+    await small.store.load(URL_A, { skipNetworkWhenCached: true });
+    expect(small.store.loaded).toBeNull();
+  });
+
+  it('a list in another charset is stored as UTF-8 for the next language change', async () => {
+    const latin1 = Uint8Array.from(
+      '#EXTM3U\nLIVE|de|Gr\u00f6\u00dfe|http://h/1\nLIVE|tr|TRT|http://h/2\n',
+      (c) => c.charCodeAt(0),
+    );
+    const { store, env } = make([{ body: latin1, type: 'audio/x-mpegurl; charset=ISO-8859-1' }]);
+    await store.load(URL_A, { save: true });
+    expect(titles(store.loaded?.items)).toEqual(['Größe', 'TRT']);
+    hideLangs(env, 'tr');
+    await store.reapplyLanguages();
+    expect(titles(store.loaded?.items)).toEqual(['Größe']);
+  });
+
+  it('a failed refresh keeps the stored whole list', async () => {
+    const { store, env } = make([{ body: LIST }, { body: '#EXTM3U\n' }]);
+    await store.load(URL_A, { save: true });
+    expect(await store.load(URL_A)).toBe(false);
+    expect(titles(store.loaded?.items).length).toBe(4); // the old list stays on screen
+    expect(store.state.refreshError).toBe('Keine Sender in der Playlist gefunden.');
+    hideLangs(env, 'de');
+    await store.reapplyLanguages();
+    expect(titles(store.loaded?.items)).toEqual(['TRT 1', 'Lost']);
+  });
+
+  it('cancel while the cache is read resolves with the cancel message', async () => {
+    // The guard runs every 2,000 entries
+    const big = Array.from({ length: 2500 }, (_, k) => `LIVE|de|S ${k}|http://h/${k}`).join('\n');
+    const first = make([{ body: big }]);
+    await first.store.load(URL_A, { save: true });
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    const slow: LargeStore = {
+      ...first.env.large,
+      get: async <T>(k: string) => {
+        if (k.includes('/')) await gate;
+        return first.env.large.get<T>(k);
+      },
+    };
+    const { store } = make([], { env: { prefs: first.env.prefs, large: slow } });
+    const loading = store.load(URL_A, { skipNetworkWhenCached: true });
+    await new Promise((r) => setTimeout(r, 0));
+    store.cancel();
+    open();
+    expect(await loading).toBe(false);
+    expect(store.state.error).toBe(MSG_CANCEL);
+  });
+
+  it('cancel stops the download; the job is remembered as cancelled', async () => {
+    const { store } = make([{ body: LIST, hang: true }]);
+    const loading = store.load(URL_A, { save: true });
+    await new Promise((r) => setTimeout(r, 0));
+    store.cancel();
+    expect(await loading).toBe(false);
+    expect(store.state.error).toBe(MSG_CANCEL);
+    expect((await store.pending())?.msg).toBe(MSG_CANCEL);
+  });
+
+  it('keeps an undecryptable saved list and reports it', async () => {
+    const env = { prefs: memoryStore(), large: memoryLargeStore() };
+    openPrefs(env.prefs, 'ipvio', 0).edit().putString('lists_enc', 'v1:BAD').apply();
+    const { store, reports, prefs } = make([{ body: LIST }], { env });
+    await store.load(URL_A, { save: true });
+    expect(reports).toEqual(['The saved playlist list could not be decrypted']);
+    expect(prefs().getString('lists_enc_unreadable')).toBe('v1:BAD');
+    expect(store.lists.length).toBe(1);
+  });
+
+  it('adopts an old plain-text list and falls back to plain text without a key', async () => {
+    const env = { prefs: memoryStore(), large: memoryLargeStore() };
+    openPrefs(env.prefs, 'ipvio', 0).edit().putString('url', URL_A).apply();
+    const enc = make([], { env });
+    await enc.store.init();
+    expect(enc.store.lists).toEqual([{ name: 'h', url: URL_A }]);
+    expect(enc.prefs().getString('url')).toBeNull();
+    expect(enc.prefs().getString('lists_enc')).not.toBeNull();
+    const plain = make([{ body: LIST }], { secrets: secrets(false) });
+    await plain.store.load(URL_A, { save: true });
+    expect(plain.prefs().getString('lists')).toBe(JSON.stringify([{ name: 'h', url: URL_A }]));
+    expect(plain.prefs().getString('lists_enc')).toBeNull();
+    expect(plain.prefs().getString('pending')).toBeNull();
+  });
+
+  it('remove deletes the stored files; leftovers of an unfinished write go at start', async () => {
+    const { store, env } = make([{ body: LIST }]);
+    await store.load(URL_A, { save: true });
+    expect((await env.large.keys()).length).toBeGreaterThan(0);
+    await store.remove(0);
+    expect(store.lists).toEqual([]);
+    expect(store.loaded).toBeNull();
+    expect(await env.large.keys()).toEqual([]);
+    await env.large.set(`pl_${keyOf(URL_A)}.bin/123/0`, new Uint8Array(1));
+    await make([], { env }).store.init();
+    expect(await env.large.keys()).toEqual([]);
+  });
+});

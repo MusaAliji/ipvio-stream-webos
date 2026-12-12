@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'preact/hooks';
+import appinfo from '../../public/appinfo.json';
+import { createPlaylistStore, keyOf, type Loaded } from '../data/playlist-store';
+import { secrets } from '../data/secrets';
+import { providerStream } from '../data/tls-fallback';
+import { LinePump } from '../logic/line-pump';
+import { item, type Item, type Kind } from '../logic/models';
+import { indexedDbLargeStore } from '../platform/indexed-db';
+import { KEY, digitOf } from '../platform/keys';
+import { heap } from '../platform/memory';
+import { localStorageStore } from '../platform/storage';
+
+/**
+ * Dev-only check of the playlist store (T-019 acceptance) at `index.html#playlist`, with a
+ * synthetic list of 100,000 entries (the M3U parser comes with T-020). Red: build and store the
+ * cache; Green: read it (also after an app restart); 1: toggle hiding Turkish while reading;
+ * Yellow: 100,000 entries as M3U text through the line pump and gzip; 0: delete the cache.
+ * English developer text, not UI strings (CLAUDE.md section 4).
+ */
+
+const URL = 'http://dev.invalid/get.php?username=synthetic&password=100k';
+const N = 100_000;
+const LANGS = ['de', 'en', 'tr', 'ar', '?'];
+
+const mb = (n: number) => (n / 1048576).toFixed(1);
+const heapText = () => {
+  const h = heap();
+  return h ? `${mb(h.used)} of ${mb(h.limit)} MB heap` : 'heap n/a';
+};
+
+/** A mix like a large provider: 40 % live, 45 % movies, 15 % series with 8 episodes. */
+function synthetic(): Item[] {
+  const out: Item[] = [];
+  for (let k = 0; k < N; k++) {
+    const kind: Kind = k % 20 < 8 ? 'LIVE' : k % 20 < 17 ? 'MOVIE' : 'SERIES';
+    const lang = LANGS[k % LANGS.length]!;
+    const group = `${lang.toUpperCase()} | ${kind === 'LIVE' ? 'News' : 'Action'} ${k % 40}`;
+    const base = `http://provider.example:8080/${kind.toLowerCase()}/user/pass/`;
+    out.push(
+      item({
+        id: String(k),
+        kind,
+        lang,
+        group,
+        title: `${kind === 'LIVE' ? 'Channel' : 'Title'} ${k}`,
+        url: kind === 'SERIES' ? '' : `${base}${k}.${kind === 'LIVE' ? 'ts' : 'mkv'}`,
+        logo: `http://img.example/${k}.png`,
+        year: kind === 'MOVIE' ? 1980 + (k % 45) : null,
+        tvgId: kind === 'LIVE' ? `ch${k}` : null,
+        episodes:
+          kind === 'SERIES'
+            ? Array.from({ length: 8 }, (_, e) => ({
+                season: 1,
+                num: e + 1,
+                title: `Episode ${e + 1}`,
+                url: `${base}${k}${e}.mkv`,
+                variants: [],
+                quality: null,
+              }))
+            : [],
+      }),
+    );
+  }
+  return out;
+}
+
+function m3uText(items: readonly Item[]): string {
+  return (
+    '#EXTM3U\n' +
+    items
+      .map(
+        (i) =>
+          `#EXTINF:-1 tvg-id="${i.tvgId ?? ''}" tvg-logo="${i.logo ?? ''}" group-title="${i.group}",${i.title}\n${i.url || i.episodes[0]?.url}\n`,
+      )
+      .join('')
+  );
+}
+
+export function PlaylistPage() {
+  const [log, setLog] = useState<string[]>([]);
+
+  useEffect(() => {
+    const store = createPlaylistStore({
+      prefs: localStorageStore(),
+      large: indexedDbLargeStore(),
+      secrets,
+      parser: () => {
+        throw new Error('no parser before T-020');
+      },
+      stream: providerStream,
+      appVersion: appinfo.version,
+      profile: 0,
+    });
+    let hideTr = false;
+    // The last list read stays in memory, so its size shows in a heap snapshot (DevTools `Runtime.getHeapUsage`).
+    let kept: unknown = null;
+    let busy = false;
+    const logLine = (s: string) =>
+      setLog((l) => [`${new Date().toLocaleTimeString()} ${s}`, ...l].slice(0, 16));
+    const run = (what: string, f: () => Promise<string>) => {
+      if (busy) return;
+      busy = true;
+      logLine(`${what} … (${heapText()})`);
+      // Let the line paint before the work blocks the page.
+      setTimeout(() => {
+        f()
+          .then(
+            (r) => logLine(`${what}: ${r} (${heapText()})`),
+            (e: unknown) => logLine(`${what}: error ${String(e)}`),
+          )
+          .finally(() => (busy = false));
+      }, 50);
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.keyCode === KEY.Red)
+        run('Build and store', async () => {
+          const t0 = performance.now();
+          const items = synthetic();
+          const t1 = performance.now();
+          const counts = new Map<string, number>();
+          for (const i of items) counts.set(i.lang, (counts.get(i.lang) ?? 0) + 1);
+          const l: Loaded = {
+            url: URL,
+            items,
+            epg: [],
+            order: new Map(),
+            counts,
+            bytes: new Map(),
+            hidden: new Set(),
+          };
+          await store.writeCache(URL, l);
+          const t2 = performance.now();
+          const chunks = (await indexedDbLargeStore().keys()).filter((k) =>
+            k.startsWith(`pl_${keyOf(URL)}.bin/`),
+          ).length;
+          return `${N} items built in ${Math.round(t1 - t0)} ms, stored in ${Math.round(t2 - t1)} ms, ${chunks} chunks of 1 MiB`;
+        });
+      else if (e.keyCode === KEY.Green)
+        run(`Read cache${hideTr ? ' without tr' : ''}`, async () => {
+          const t0 = performance.now();
+          kept = null;
+          const c = await store.readCache(URL, new Set(hideTr ? ['tr'] : []));
+          kept = c;
+          const t1 = performance.now();
+          if (!c) return 'no cache';
+          return `${c.items.length} items (${[...c.counts].map(([k, v]) => `${k} ${v}`).join(', ')}) read in ${Math.round(t1 - t0)} ms`;
+        });
+      else if (digitOf(e.keyCode) === 1) {
+        hideTr = !hideTr;
+        logLine(`Hide tr while reading: ${hideTr}`);
+      } else if (e.keyCode === KEY.Yellow)
+        run('Line pump and gzip', async () => {
+          const bytes = new TextEncoder().encode(m3uText(synthetic()));
+          const t0 = performance.now();
+          let lines = 0;
+          const pump = new LinePump(() => lines++);
+          const gz =
+            typeof CompressionStream !== 'undefined' ? new CompressionStream('gzip') : null;
+          const w = gz?.writable.getWriter();
+          let gzBytes = 0;
+          const reading = gz
+            ? (async () => {
+                const r = gz.readable.getReader();
+                for (;;) {
+                  const { done, value } = await r.read();
+                  if (done) return;
+                  gzBytes += value.length;
+                }
+              })()
+            : Promise.resolve();
+          for (let i = 0; i < bytes.length; i += 65536) {
+            const c = bytes.subarray(i, i + 65536);
+            pump.push(c);
+            void w?.write(c);
+          }
+          pump.end();
+          await w?.close();
+          await reading;
+          const t1 = performance.now();
+          return `${mb(bytes.length)} MB, ${lines} lines in ${Math.round(t1 - t0)} ms, gzip ${gz ? `${mb(gzBytes)} MB` : 'not available'}`;
+        });
+      else if (digitOf(e.keyCode) === 0)
+        run('Delete cache', async () => {
+          const large = indexedDbLargeStore();
+          const keys = (await large.keys()).filter((k) => k.startsWith(`pl_${keyOf(URL)}`));
+          for (const k of keys) await large.delete(k);
+          const released = kept !== null;
+          kept = null;
+          return `${keys.length} keys deleted${released ? ', the list read last released' : ''}`;
+        });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div style={{ padding: '96px', fontSize: '32px', lineHeight: 1.5 }}>
+      <h1 style={{ margin: '0 0 24px' }}>Playlist store (T-019)</h1>
+      <div style={{ opacity: 0.7 }}>
+        Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line pump
+        and gzip · 0: delete
+      </div>
+      {log.map((l, i) => (
+        <div key={i}>{l}</div>
+      ))}
+    </div>
+  );
+}

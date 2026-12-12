@@ -1,6 +1,20 @@
 # Work state
 
-- **Current task:** T-018 TLS fallback with consent dialog (#18), branch `feat/T-018-tls-fallback`, PR #106 into `dev`.
+- **Current task:** T-019 Playlist store and cache (#19), branch `feat/T-019-playlist-store`, PR #107 into `dev`.
+- **Decisions (maintainer, 2026-12-12):** Models.kt types, LangTagLogic and TitleText ported here, the parser tests and the full download → parse timing move to T-020; the cache keeps Android's v6 bytes in IndexedDB chunks; the list is parsed while it downloads, no Range resume (PARITY row); the gzipped whole list only where `CompressionStream` exists (PARITY row, webOS 4 to 6 without it).
+- **Done:** `src/logic/` `models.ts`, `playlist-cache-io.ts`, `load-logic.ts` (+ `LoadFun`), `playlist-count-logic.ts`, `line-pump.ts`, `lang-tag-logic.ts`, `title-text.ts`, `parental-logic.ts` (`isAdult`), `playlist-logic.ts` (`PlaylistError`, `httpError`), all with tests; `src/platform/memory.ts`; `src/data/chunk-file.ts`, `src/data/playlist-store.ts` (+ 14 tests, stand-in line parser); dev page `#playlist` (`src/ui/playlist-page.tsx`, `main.tsx`). Docs: task file, CHANGELOG, PARITY (two rows), ARCHITECTURE (playlist store in section 6), notes in T-020, T-021, T-024, T-025.
+- **Review (two-axis, this session):** fixed: gzip copy charset, gzip committed before the cache, cancel during the cache read rejected `load`, no heap guard on the cache read, whole cache built in memory before writing, int range in `PlaylistCountLogic.decode`; chunk layer split into `chunk-file.ts`. Not changed: details in the task file.
+- **Device run (maintainer asked, 2026-12-12):** 55UR80 steps 1–7 pass (agent via `ares-inspect`). 100,000 entries: write 8–9 s, read 6.4–7.6 s (8.9 s cold), 38 MB heap; cache survives a restart. Fixed on the way: hand-coded UTF-8 (TextEncoder/TextDecoder 80/38 µs per call); write 51 → 8 s, read 25 → 6 s.
+- **Decisions (maintainer, 2026-12-12, after the device run):** the guard also checks the bytes of the shown languages against the budget (webOS 25 freezes `usedJSHeapSize`); the native `Array.prototype.push` is restored at start (`index.html` + `src/platform/native-push.ts`), because core-js replaces it on every Chrome. Both done and checked on the 55UR80.
+- **Test results:** PC: typecheck, lint, Vitest (52 files, 493 tests), `npm run package` pass. 55UR80: as above. Emulator: **not run**.
+- **Open problems:**
+  - The real download → parse budget needs T-020's parser.
+  - `LoadLogic.FACTOR` (0.65) is Android's; the JS heap per list byte is unknown until T-020.
+- **Next step:** maintainer reviews PR #107.
+
+## Previous task
+
+- **T-018 TLS fallback with consent dialog (#18), branch `feat/T-018-tls-fallback`, merged into `dev` (PR #106).**
 - **Decisions (maintainer, 2026-12-12):** trigger is a hostname mismatch only, recognised from Node's error text through the JS service (the planned "any failed https" PARITY row dropped); playback partial (agreed hosts play over http, a mismatch during playback is not detected; PARITY row); dialog focuses Cancel first (PARITY row); test seams: logic and `tls-fallback.ts` with a mocked `httpStream`.
 - **Done:** `src/logic/tls-fallback-logic.ts` (+ ported test), `src/data/tls-fallback.ts` (+ test: `ipvio_tls`, `providerStream`, `playUrl`, pending host), `src/ui/tls-consent-dialog.tsx` in `App`, `initTls` in `main.tsx`, player loads `playUrl`, `#http` keys 1/0. Docs: task file, CHANGELOG, PARITY (one row dropped, two added), ARCHITECTURE, notes in T-019, T-021, T-061, T-078.
 - **Review (two-axis, this session):** fixed: dialog missed a host queued before it mounted, dev page used `localStorage` directly, CSS, a name. Player gap decided by the maintainer.
@@ -9,9 +23,8 @@
   - Node 0.12's mismatch wording on webOS 4 is not measured (T-082).
   - No provider caller yet; T-019 is the first.
   - The dialog inside the app (English) is unchecked on the TV until T-019 calls `providerStream`; badssl's http redirects to https, so no successful http answer was seen.
-- **Next step:** maintainer reviews PR #106.
 
-## Previous task
+## Task before T-018
 
 - **T-017 HTTP layer: browser first, service fallback (#17), branch `feat/T-017-http-layer`, merged into `dev` (PR #105).**
 - **Decisions (maintainer, 2026-12-12):** plan approved as proposed (PlaylistUaLogic port, `src/platform/http.ts` browser first with the service for User-Agent/Referer/Cookie or a failed `fetch`, service `http` with base64 chunks and an acknowledgement window of 8, dev page `#http`); test seams agreed; `@types/node` 24.19.5 added as a dev dependency for the service test; the agent may install on the 55UR80.

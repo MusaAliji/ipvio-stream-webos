@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=1920, height=1080" />
     <title>IPVIO Stream</title>
+    <!-- Saved before the legacy polyfills load; src/platform/native-push.ts puts it back. -->
+    <script>
+      window.__ipvioNativePush = Array.prototype.push;
+    </script>
   </head>
   <body>
     <div id="app"></div>

@@ -1,3 +1,5 @@
+// First: undoes core-js's slow `push` before any other module runs.
+import './platform/native-push';
 import { render } from 'preact';
 import { App } from './app/App';
 import { readGeneral } from './data/general';
@@ -11,6 +13,7 @@ import { GalleryPage } from './ui/gallery-page';
 import { HttpPage } from './ui/http-page';
 import { KeysPage } from './ui/keys-page';
 import { PlaybackPage } from './ui/playback-page';
+import { PlaylistPage } from './ui/playlist-page';
 import { SecretsPage } from './ui/secrets-page';
 import { ServicePage } from './ui/service-page';
 import { TokenPage } from './ui/tokens-page';
@@ -27,7 +30,8 @@ const root = document.getElementById('app');
 // Dev-only pages, kept in the build so they can be checked on the TV: token
 // preview at index.html#tokens, key test at index.html#keys, secrets check at
 // index.html#secrets, playback probe (T-012) at index.html#playback, JS service
-// check (T-016) at index.html#service, HTTP layer check (T-017) at index.html#http.
+// check (T-016) at index.html#service, HTTP layer check (T-017) at index.html#http,
+// playlist store check (T-019) at index.html#playlist.
 // They see Back as a plain key.
 const pages: Record<string, () => preact.JSX.Element> = {
   '#tokens': TokenPage,
@@ -36,6 +40,7 @@ const pages: Record<string, () => preact.JSX.Element> = {
   '#playback': PlaybackPage,
   '#service': ServicePage,
   '#http': HttpPage,
+  '#playlist': PlaylistPage,
 };
 const Page = pages[location.hash];
 // Startup order of Android MainActivity.onCreate, as far as ported: settings,

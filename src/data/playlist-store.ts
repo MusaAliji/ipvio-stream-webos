@@ -52,7 +52,7 @@ import { createXtreamApi, type XtreamApi } from './xtream-api';
  * whole list, else the server) next to the active one, and [rebuild] merges them after each
  * playlist's content mode (`ipvio_plmode`) is applied. Screens read [merged].
  *
- * Not here yet: the language question and `askRequested` (T-024); read-ahead at start and the
+ * Not here yet: the language question and `askRequested` (T-087); read-ahead at start and the
  * refresh plans (T-025); demo mode (T-026); Stalker (T-061); sublists (T-067).
  */
 
@@ -1121,7 +1121,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       const prev = await pending();
       await writePending(LoadLogic.started(prev, u, o.resumed ?? false));
     }
-    // shortcut: `askNext`/forceAsk is remembered but nothing asks yet; the language question comes with T-024.
+    // shortcut: `askNext`/forceAsk is remembered but nothing asks yet; the language question comes with T-087.
     const hidden = hiddenFor(u);
     parsing = u;
     let usedCache = false;
@@ -1217,7 +1217,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     get state(): Readonly<LoadState> {
       return state;
     },
-    /** A failed load was too big; the next one asks for languages (T-024). */
+    /** A failed load was too big; the next one asks for languages (T-087). */
     get askNext(): boolean {
       return askNext;
     },
@@ -1257,6 +1257,25 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       if (i < 0 || i >= lists.length) return;
       active = i;
       await persist();
+    },
+
+    /**
+     * Makes playlist [i] the main list (Android `switchTo`): read from its cache, downloaded only
+     * when there is none. A running load is left alone.
+     */
+    // shortcut: no in-memory snapshot (Android `switchFromMemory`), the cache is read again; add one if switching feels slow.
+    async switchTo(i: number): Promise<void> {
+      await init();
+      if (i < 0 || i >= lists.length || busy) return;
+      active = i;
+      // Loading before the list is emptied: no "No channels yet" frame in between
+      set({ loading: true });
+      loaded = null;
+      rebuild();
+      // No await before `load`: it takes the lock at once, so no other load slips in after the emptying
+      const loading = load(lists[i]!.url, { skipNetworkWhenCached: true });
+      await persist();
+      await loading;
     },
 
     isShown,
@@ -1342,6 +1361,9 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       if (i < 0 || i >= lists.length || name.trim() === '') return;
       lists = lists.map((l, k) => (k === i ? { name: name.trim(), url: l.url } : l));
       await persist();
+      // The source names follow the new name; a running load rebuilds at its end
+      if (busy) set({});
+      else rebuild();
     },
 
     /** Removes a playlist, its stored files, backup servers and "Also show" entry (refresh plans follow with T-025). */

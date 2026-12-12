@@ -17,6 +17,10 @@ Port the phone web pages and features: QR code, quick setup (M3U link, Xtream lo
 
 - `PlaylistLogic.normalizeUrl` keeps Android's rule for uploaded files (`file:///…/files/imports/….m3u`, no ".."); adjust it to where the webOS upload stores the file.
 
+## Notes from T-024
+
+- Add to the add screen (`src/ui/add-playlist-screen.tsx`): "Datei vom Gerät" ("File from device") under the M3U field and the phone card on the right (`PhoneCard`, `Step`, big QR code), with the receiver that fills the form and loads (Android `AddPlaylistScreen.kt`). "Paste from clipboard" is not ported (PARITY row "Clipboard paste").
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`RemoteLogic.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/RemoteLogic.kt)

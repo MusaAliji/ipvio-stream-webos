@@ -682,6 +682,39 @@ describe('playlist store "Also show" and content modes', () => {
     expect(second.store.merged.shadow.size).toBe(0);
   });
 
+  it('switchTo makes another playlist the main list from its cache, without network', async () => {
+    const { store, net } = await two();
+    const seen: boolean[] = [];
+    store.subscribe(() => seen.push(store.state.loading));
+    await store.switchTo(0);
+    expect(store.active).toBe(0);
+    expect(store.loaded?.url).toBe(URL_M);
+    expect(store.sourceNames[0]).toBe('h');
+    expect(net.calls).toHaveLength(2);
+    // The loading state comes before the list is emptied (no "No channels yet" frame)
+    expect(seen[0]).toBe(true);
+    expect(store.state.loading).toBe(false);
+  });
+
+  it('switchTo right after another load starts leaves the active list alone', async () => {
+    const { store } = await two({}, [{ hang: true }]);
+    const running = store.load(URL_N);
+    await store.switchTo(0);
+    expect(store.active).toBe(1);
+    expect(store.loaded?.url).toBe(URL_N);
+    store.cancel();
+    await running;
+  });
+
+  it('rename tells the subscribers', async () => {
+    const { store } = await two();
+    let calls = 0;
+    store.subscribe(() => calls++);
+    await store.rename(0, 'Home');
+    expect(store.lists[0]!.name).toBe('Home');
+    expect(calls).toBeGreaterThan(0);
+  });
+
   it('a refresh renews the shown playlists from the server too', async () => {
     const { store, net } = await two({}, [
       { body: L2 },

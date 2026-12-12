@@ -49,6 +49,7 @@ Low.
 - #36 (T-036) Search screen and voice input
 - #24 (T-024) Add-playlist screen and playlist management
 - #25 (T-025) Playlist refresh plans and startup loading
+- #113 (T-087) Language question for very large playlists
 
 ## Test results
 

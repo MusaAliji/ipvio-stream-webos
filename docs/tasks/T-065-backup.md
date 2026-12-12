@@ -13,6 +13,10 @@ Port the backup format: `{v, at, files, playlists}`, v2 `device`, `app` and `sec
 - [ ] A backup made on Android restores on webOS and the reverse (favourites, history, playlists match).
 - [ ] Ported tests pass.
 
+## Notes from T-024
+
+- Add the backup restore to the add screen (`src/ui/add-playlist-screen.tsx`): the text "Schon ein anderes Gerät mit IPVIO Stream? …" and "Sicherung von anderem Gerät einspielen", which restores and restarts the app (Android `AddPlaylistScreen.kt` `pickBackup`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Backup.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Backup.kt)

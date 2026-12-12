@@ -976,3 +976,82 @@
   color: var(--c-muted);
   font-size: calc(13 * var(--sp));
 }
+
+/* ---- Field (Android `Ui.kt` `Field`), Hint, SelectRow (`SettingsHub.kt`) ---- */
+
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 calc(20 * var(--dp));
+  border: var(--border) solid var(--c-surf2);
+  border-radius: calc(16 * var(--dp));
+  background: var(--c-surf);
+}
+
+.field__input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--font-family);
+  font-size: calc(20 * var(--sp));
+  /* Presses go to the field (OK starts editing) until it edits. */
+  pointer-events: none;
+}
+
+.field--editing .field__input {
+  pointer-events: auto;
+}
+
+.field__hint {
+  position: absolute;
+  left: calc(20 * var(--dp));
+  right: calc(20 * var(--dp));
+  color: var(--c-muted);
+  font-size: calc(20 * var(--sp));
+  pointer-events: none;
+}
+
+.hint {
+  max-width: calc(680 * var(--dp));
+  margin: 0;
+  color: var(--c-muted);
+  font-size: calc(14 * var(--sp));
+  line-height: calc(20 * var(--sp));
+}
+
+.select-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(760 * var(--dp));
+  padding: calc(14 * var(--dp)) calc(18 * var(--dp));
+  border: var(--border) solid var(--c-hairline);
+  border-radius: var(--radius-m);
+  background: var(--c-surf);
+  color: #ffffff;
+}
+
+.select-row--focused {
+  background: var(--c-row-focus);
+  border-color: var(--c-accent2);
+}
+
+.select-row__label {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(18 * var(--sp));
+  font-weight: 600;
+}
+
+.select-row__value {
+  max-width: calc(380 * var(--dp));
+  margin: 0 calc(16 * var(--dp));
+  font-size: calc(17 * var(--sp));
+}

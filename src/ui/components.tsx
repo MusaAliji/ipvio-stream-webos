@@ -1,8 +1,10 @@
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { tr } from '../i18n';
+import { KEY, onKeyboardVisibility } from '../platform/keys';
+import { useBack } from './back';
 import { opaque, toCss } from './color';
-import { useFocusable, reveal, type FocusableOptions } from './focus';
+import { moveFocus, pauseNav, useFocusable, reveal, type FocusableOptions } from './focus';
 import { AppIcon, FilterIcon, type AIcon, type FIcon } from './icons';
 import { Look, focusScale } from './look';
 import { kFor, typeSize } from './scale';
@@ -426,5 +428,137 @@ export function Stack({
     >
       {children}
     </div>
+  );
+}
+
+/** The system keyboard hid itself this long ago and did not come back (its voice button hides it briefly). */
+const KEYBOARD_GONE_MS = 1500;
+
+interface FieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  /** Shown while empty (a German key). */
+  hint: string;
+  password?: boolean;
+  /** Digits only (number keyboard), e.g. "go to episode". */
+  number?: boolean;
+  /** "Done" on the system keyboard. */
+  onDone?: () => void;
+  /** Start in edit mode at once (the keyboard opens without OK first). */
+  autoOpen?: boolean;
+  /** Height in dp (default 62; the search screen uses a smaller one). */
+  height?: number;
+  focusKey?: string;
+  class?: string;
+}
+
+/**
+ * Android `Field` (`Ui.kt`), a text field for the remote: focus only highlights it, OK (or a
+ * press) starts editing, which focuses the input and so opens the webOS system keyboard. While
+ * editing, the input has the keys: Done (Enter), Back, Up and Down end it and close the keyboard;
+ * Up and Down also move on. The keyboard closed by the system ends it too.
+ */
+export function Field({
+  value,
+  onChange,
+  hint,
+  password,
+  number,
+  onDone,
+  autoOpen,
+  height = 62,
+  focusKey,
+  class: cls,
+}: FieldProps) {
+  const [editing, setEditing] = useState(Boolean(autoOpen));
+  const input = useRef<HTMLInputElement>(null);
+  const { ref, focused } = useFocusable<HTMLDivElement>({ focusKey, onOk: () => setEditing(true) });
+  const stop = () => {
+    input.current?.blur();
+    pauseNav(false);
+    setEditing(false);
+  };
+  useEffect(() => {
+    if (!editing) return;
+    pauseNav(true);
+    input.current?.focus();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const off = onKeyboardVisibility((visible) => {
+      clearTimeout(t);
+      if (!visible) t = setTimeout(stop, KEYBOARD_GONE_MS);
+    });
+    return () => {
+      clearTimeout(t);
+      off();
+      pauseNav(false);
+    };
+  }, [editing]);
+  useBack(stop, editing);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.keyCode !== KEY.OK && e.keyCode !== KEY.Up && e.keyCode !== KEY.Down) return;
+    // `stop` resumes Norigin, whose window listener would then take the same key (OK again, or a second step)
+    e.stopPropagation();
+    if (e.keyCode === KEY.OK) {
+      e.preventDefault();
+      onDone?.();
+      stop();
+    } else if (e.keyCode === KEY.Up || e.keyCode === KEY.Down) {
+      e.preventDefault();
+      stop();
+      moveFocus(e.keyCode === KEY.Up ? 'up' : 'down');
+    }
+  };
+  return (
+    <div
+      ref={ref}
+      class={`field ${editing ? 'field--editing' : ''} ${cls ?? ''}`}
+      style={{
+        height: dp(height),
+        borderColor: focused || editing ? 'var(--c-accent2)' : 'var(--c-surf2)',
+      }}
+    >
+      <input
+        ref={input}
+        class="field__input"
+        tabIndex={-1}
+        type={password ? 'password' : number ? 'number' : 'text'}
+        value={value}
+        onInput={(e) => onChange(e.currentTarget.value)}
+        onKeyDown={onKeyDown}
+        onBlur={() => editing && stop()}
+        autoComplete="off"
+        spellcheck={false}
+      />
+      {value === '' && <span class="field__hint ellipsis">{tr(hint)}</span>}
+    </div>
+  );
+}
+
+/** Android `Hint` (`SettingsHub.kt`): muted explanation text. */
+export function Hint({ text: t }: { text: string }) {
+  return <p class="hint">{tr(t)}</p>;
+}
+
+/** The question of a [ConfirmPill] expires after this long. */
+const CONFIRM_MS = 4000;
+
+/** Android `ConfirmPill`: a dangerous action; the first OK asks, the second runs it. */
+export function ConfirmPill({ label, onConfirm }: { label: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <PillButton
+      label={armed ? 'Wirklich? OK zum Bestätigen' : label}
+      light={armed}
+      onOk={() => {
+        if (!armed) return setArmed(true);
+        setArmed(false);
+        onConfirm();
+      }}
+    />
   );
 }

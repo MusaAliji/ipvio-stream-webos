@@ -8,6 +8,9 @@ import { useBack } from '../ui/back';
 import { ToastHost, showToast } from '../ui/overlays';
 import { PlayerScreen } from '../ui/player-screen';
 import { TlsConsentDialog } from '../ui/tls-consent-dialog';
+import { AddPlaylistScreen, PlaylistLoadingOverlay } from '../ui/add-playlist-screen';
+import { useStoreUpdates } from '../ui/use-store';
+import { AddFlowLogic } from '../logic/add-flow-logic';
 import { Placeholder } from './placeholder';
 
 export interface AppProps {
@@ -20,6 +23,8 @@ export interface AppProps {
   profile: number;
   /** The playlist store; its loaded list tells the player whether an item is listed. */
   playlists: PlaylistStore;
+  /** Start on the add screen: no playlist saved, or an add was cut off and continues. */
+  adding: boolean;
 }
 
 /**
@@ -30,17 +35,39 @@ export interface AppProps {
  * T-055: the profile picker ("Who's watching?") goes in front of this when
  * `Profiles.needsPicker` (Android `App(pick)`).
  */
-export function App({ confirmExit, aspect, store, profile, playlists }: AppProps) {
-  // shortcut: start tab Home and nothing to add until the settings (T-052, `resolveStartTab`)
-  // and the add screen (T-024: `adding` when no playlist is saved) exist.
-  const [nav, setNav] = useState(() => startNav(TAB_HOME));
+export function App({ confirmExit, aspect, store, profile, playlists, adding }: AppProps) {
+  // shortcut: start tab Home until the settings exist (T-052, `resolveStartTab`).
+  const [nav, setNav] = useState(() => startNav(TAB_HOME, adding));
   const lastBack = useRef(0);
-  // shortcut: no Boomer mode, no loaded list, add screen not cancellable, until T-059, T-025 (the
-  // store loads the saved playlist at start) and T-024.
+  // shortcut: the shell re-renders on every store change, load progress included; subscribe to only the
+  // fields it reads once Home (T-030) is costly to render.
+  useStoreUpdates(playlists);
+  // shortcut: no Boomer mode and no loaded list until T-059 and T-025 (the store loads the saved
+  // playlist at start).
   const boomer = false;
   const hasList = false;
-  const canCancelAdd = false;
+  const canCancelAdd = playlists.lists.length > 0 || playlists.loaded !== null;
   const screen = screenOf(nav, boomer, hasList);
+  const listEmpty = playlists.merged.items.length === 0;
+
+  // Closing the add screen reloads the saved playlist only if nothing was ever shown (Android `AppContent`)
+  const wasAdding = useRef(nav.adding);
+  useEffect(() => {
+    const p = playlists;
+    if (
+      AddFlowLogic.shouldReloadAfterAddClosed(
+        wasAdding.current,
+        nav.adding,
+        listEmpty,
+        p.state.loading,
+        p.loaded !== null,
+      )
+    ) {
+      const u = p.savedUrl();
+      if (u !== null) void p.load(u, { skipNetworkWhenCached: true });
+    }
+    wasAdding.current = nav.adding;
+  }, [nav.adding]);
   // Android `seriesItem`: the playing title in the loaded playlist (never for live)
   const play = nav.play;
   const loaded = playlists.loaded;
@@ -74,6 +101,16 @@ export function App({ confirmExit, aspect, store, profile, playlists }: AppProps
           profile={profile}
           listed={listed}
         />
+      ) : screen === 'add' ? (
+        <AddPlaylistScreen
+          store={playlists}
+          prefs={store}
+          canCancel={canCancelAdd}
+          onDone={() => setNav((n) => ({ ...n, adding: false }))}
+        />
+      ) : playlists.state.loading && listEmpty ? (
+        // Android `HomeScreen`: the loading screen while a switched or reloaded list is read
+        <PlaylistLoadingOverlay store={playlists} />
       ) : (
         <Placeholder
           key={`${screen}-${nav.trail.length}`}
@@ -82,6 +119,7 @@ export function App({ confirmExit, aspect, store, profile, playlists }: AppProps
           setNav={setNav}
           store={store}
           profile={profile}
+          playlists={playlists}
         />
       )}
       {/* Overlays slot, in Android's order: remote overlay (phone remote, T-063), What's new when no

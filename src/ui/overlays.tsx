@@ -5,7 +5,7 @@ import { useBack } from './back';
 import { opaque, withAlpha } from './color';
 import { FilterPill, OptionRow, Stack, argb, dp, sp } from './components';
 import { FocusContext, useFocusTrap, useFocusable } from './focus';
-import type { AIcon, FIcon } from './icons';
+import { AppIcon, type AIcon, type FIcon } from './icons';
 import { Look } from './look';
 
 /**
@@ -147,6 +147,53 @@ export function DropdownPill({
           options={options}
           selected={selected}
           anchor={anchor.current}
+          onDismiss={() => setOpen(false)}
+          onPick={(i) => {
+            onPick(i);
+            setOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Android `SelectRow` (`SettingsHub.kt`): title left, current value right, OK opens the options.
+ * [options] are German keys; [value] is shown as given (translate it when it is a key).
+ */
+export function SelectRow({
+  label,
+  value,
+  options,
+  selected,
+  active = false,
+  onPick,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  selected: number;
+  active?: boolean;
+  onPick: (index: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { ref, focused } = useFocusable<HTMLDivElement>({ onOk: () => setOpen(true) });
+  return (
+    <div ref={ref} class={focused ? 'select-row select-row--focused' : 'select-row'}>
+      <span class="select-row__label ellipsis">{tr(label)}</span>
+      <span
+        class="select-row__value ellipsis"
+        style={{ color: active ? 'var(--c-accent2)' : 'var(--c-text-soft)' }}
+      >
+        {value}
+      </span>
+      <AppIcon icon="Caret" size={18} color="var(--c-muted)" />
+      {open && (
+        <OptionPopup
+          options={options}
+          selected={selected}
+          anchor={ref.current}
           onDismiss={() => setOpen(false)}
           onPick={(i) => {
             onPick(i);

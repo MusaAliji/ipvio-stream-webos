@@ -6,6 +6,7 @@ import { App } from './app/App';
 import { readGeneral } from './data/general';
 import { createM3uParser } from './data/m3u-parser';
 import { createPlaylistStore } from './data/playlist-store';
+import { LoadLogic } from './logic/load-logic';
 import { secrets } from './data/secrets';
 import { withFailover } from './data/host-failover';
 import { initTls, providerStream } from './data/tls-fallback';
@@ -68,7 +69,7 @@ else if (root && location.hash === '#components') {
   };
   setLanguage(lang).then(show, show);
 } else if (root) {
-  // The app's playlist store (Android `PlaylistStore`); loading at start and the add screen come with T-024/T-025.
+  // The app's playlist store (Android `PlaylistStore`); loading the saved playlist at start comes with T-025.
   const playlists = createPlaylistStore({
     prefs: store,
     large: indexedDbLargeStore(),
@@ -78,9 +79,15 @@ else if (root && location.hash === '#components') {
     appVersion: appinfo.version,
     profile,
   });
+  // Android `AppContent`: the add screen first when no playlist is saved, or an add was cut off (it continues).
+  const startAdding = async () => {
+    await playlists.init();
+    const p = await playlists.pending();
+    return playlists.savedUrl() === null || (p !== null && LoadLogic.autoResume(p));
+  };
   // Back reaches the app because appinfo.json sets disableBackHistoryAPI; with no handler Back quits, like Android.
   initBack(exitApp);
-  const start = () => {
+  const start = (adding: boolean) => {
     setRtl(isRtl(lang));
     render(
       <App
@@ -89,10 +96,14 @@ else if (root && location.hash === '#components') {
         store={store}
         profile={profile}
         playlists={playlists}
+        adding={adding}
       />,
       root,
     );
   };
-  // A dictionary that fails to load leaves the German keys; the app still starts.
-  setLanguage(lang).then(start, start);
+  // A dictionary that fails to load leaves the German keys; the app still starts. An unreadable
+  // store has no saved playlist, so it adds one.
+  void Promise.all([setLanguage(lang).catch(() => 0), startAdding().catch(() => true)]).then(
+    ([, adding]) => start(adding),
+  );
 }

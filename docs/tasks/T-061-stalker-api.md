@@ -21,6 +21,10 @@ Port the Stalker client running its requests through the service: handshake, tok
 
 - Requests to the provider go through `providerStream` (`src/data/tls-fallback.ts`), not `httpStream`, as Android adds `TlsFallback.interceptor()` to these clients.
 
+## Notes from T-020
+
+- `PlaylistLogic.normalizeUrl` refuses a Stalker source ("stalker:…") for now (`shortcut:` in `src/logic/playlist-logic.ts`); port `StalkerLogic.isSource`/`parse`/`encode` and add Android's branch.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`StalkerApi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/StalkerApi.kt)

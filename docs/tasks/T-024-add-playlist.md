@@ -22,6 +22,12 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 
 - The language question of very large lists is not wired: the store stops with "too big" when the heap passes 85 % and sets `askNext`. Port `LangAsk`, the scan pass (`M3uParser.scanStream`) and `askRequested` into `src/data/playlist-store.ts`; `LoadLogic.preselect`, `systemPreselect` and `LoadFun` are ported. The store's `state` feeds `LoadingOverlay`; `pending()` gives the remembered job for "continue loading".
 
+## Notes from T-020
+
+- The quick scan pass is `createM3uScanner` in `src/data/m3u-parser.ts` (Android `M3uParser.scanStream`): titles and bytes per language without building entries, fed line by line like the parser.
+- `PlaylistLogic.xtreamUrl` is ported (Java `URLEncoder` encoding); the store already refuses non-http(s) addresses with "Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://)." in `state.error`.
+- `LoadLogic.FACTOR` is 2.3 on webOS (maintainer, T-020): about 63 MB of list fit on the 55UR80, so large provider lists reach the language question sooner than on Android.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`AddPlaylistScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt)

@@ -80,3 +80,11 @@ export const TlsFallbackLogic = {
     return host === null ? new Set(agreed) : new Set([...agreed, host]);
   },
 };
+
+// Node 16+ "does not match", Node 0.12 (webOS 4) "doesn't match".
+const MISMATCH = /Hostname\/IP do(?:es not|esn't) match certificate's altnames/;
+
+/** Is the error "certificate does not match the host name"? (Node's text through the JS service) */
+export function isHostMismatch(e: unknown): boolean {
+  return e instanceof Error && MISMATCH.test(e.message);
+}

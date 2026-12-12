@@ -12,6 +12,8 @@ import {
   type ParserFactory,
   type PlaylistStoreDeps,
 } from './playlist-store';
+import { javaHashCode } from './java-hash';
+import { createM3uParser } from './m3u-parser';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
 
@@ -44,7 +46,7 @@ const parser: ParserFactory = (hidden, check) => {
       if (++n % 2000 === 0) check(shown);
       if (!hidden.has(lang)) items.push(item({ id: url, kind, title, url, group: 'G', lang }));
     },
-    end: () => ({ items, epgUrls: ['http://epg'], counts, bytes }),
+    end: () => ({ items, epgUrls: ['http://epg'], counts, bytes, catchup: new Map() }),
   };
 };
 
@@ -224,7 +226,7 @@ describe('playlist store', () => {
     expect(await store.load(URL_A, { save: true })).toBe(false);
     expect(store.state.error).toBe(MSG_TOO_BIG);
     expect(store.askNext).toBe(true);
-    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 0.65));
+    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 2.3));
   });
 
   it('stops on the shown bytes when the heap reading is frozen (webOS 25)', async () => {
@@ -339,5 +341,56 @@ describe('playlist store', () => {
     await env.large.set(`pl_${keyOf(URL_A)}.bin/123/0`, new Uint8Array(1));
     await make([], { env }).store.init();
     expect(await env.large.keys()).toEqual([]);
+  });
+});
+
+describe('playlist store with the M3U parser', () => {
+  const M3U = `#EXTM3U
+#EXTINF:-1 tvg-id="ard" catchup="xc" catchup-days="7" group-title="DE",Das Erste
+http://h.tv/live/u/p/1.ts
+#EXTINF:-1 group-title="Filme",Matrix (1999)
+http://h.tv/movie/u/p/3.mkv
+`;
+  const cuKey = `pl_${keyOf(URL_A)}.cu`;
+  const m3u = (replies: Reply[], env?: Env) => make(replies, { parser: createM3uParser, env });
+
+  it('loads an M3U address and stores its catch-up details (Android `pl_<hash>.cu`)', async () => {
+    const { store, env } = m3u([{ body: M3U }]);
+    expect(await store.load(URL_A, { save: true })).toBe(true);
+    expect(titles(store.loaded?.items)).toEqual(['Das Erste', 'Matrix']);
+    const ard = store.loaded!.items[0]!;
+    expect(ard.id).toBe(String(javaHashCode('http://h.tv/live/u/p/1.ts')));
+    expect(await env.large.get(cuKey)).toBe(`#cu1\n#xt\t0\n[m]\n${ard.id}\t1\t7\t\n[x]\n`);
+  });
+
+  it('a new parse keeps the Xtream archive details of the stored file', async () => {
+    const env = { prefs: memoryStore(), large: memoryLargeStore() };
+    await env.large.set(
+      cuKey,
+      '#cu1\n#tz\tEurope/Berlin\n#xt\t123\n[m]\nold\t4\t2\t\n[x]\n10\t5\n',
+    );
+    const { store } = m3u([{ body: M3U }], env);
+    await store.load(URL_A, { save: true });
+    const id = store.loaded!.items[0]!.id;
+    expect(await env.large.get(cuKey)).toBe(
+      `#cu1\n#tz\tEurope/Berlin\n#xt\t123\n[m]\n${id}\t1\t7\t\n[x]\n10\t5\n`,
+    );
+  });
+
+  it('refuses an address that is not http(s), without a download', async () => {
+    const { store, net } = m3u([]);
+    expect(await store.load('ftp://h/list.m3u', { save: true })).toBe(false);
+    expect(store.state.error).toBe(
+      'Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://).',
+    );
+    expect(net.calls).toEqual([]);
+    expect(await store.pending()).toBeNull();
+  });
+
+  it('an unknown host is not retried', async () => {
+    const { store, net } = m3u([{ error: new Error('getaddrinfo ENOTFOUND h') }, { body: M3U }]);
+    expect(await store.load(URL_A, { save: true })).toBe(false);
+    expect(store.state.error).toBe('Server nicht gefunden. Adresse und Internetverbindung prüfen.');
+    expect(net.calls).toHaveLength(1);
   });
 });

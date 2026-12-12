@@ -1,4 +1,4 @@
-import { TlsFallbackLogic } from '../logic/tls-fallback-logic';
+import { isHostMismatch, TlsFallbackLogic } from '../logic/tls-fallback-logic';
 import { httpStream, type HttpRequest, type HttpSink, type HttpTransfer } from '../platform/http';
 import type { KeyValueStore } from '../platform/storage';
 import { openPrefs } from './prefs';
@@ -54,14 +54,6 @@ export function agreePending(): void {
 /** The user cancelled. The host is asked again on the next attempt. */
 export function dismissPending(): void {
   setPending(null);
-}
-
-// Node 16+ "does not match", Node 0.12 (webOS 4) "doesn't match".
-const MISMATCH = /Hostname\/IP do(?:es not|esn't) match certificate's altnames/;
-
-/** Is the error "certificate does not match the host name"? */
-export function isHostMismatch(e: unknown): boolean {
-  return e instanceof Error && MISMATCH.test(e.message);
 }
 
 /**

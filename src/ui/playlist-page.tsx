@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import appinfo from '../../public/appinfo.json';
+import { createM3uParser } from '../data/m3u-parser';
 import { createPlaylistStore, keyOf, type Loaded } from '../data/playlist-store';
 import { secrets } from '../data/secrets';
 import { providerStream } from '../data/tls-fallback';
@@ -11,11 +12,12 @@ import { heap } from '../platform/memory';
 import { localStorageStore } from '../platform/storage';
 
 /**
- * Dev-only check of the playlist store (T-019 acceptance) at `index.html#playlist`, with a
- * synthetic list of 100,000 entries (the M3U parser comes with T-020). Red: build and store the
+ * Dev-only check of the playlist store (T-019 acceptance) and the M3U parser (T-020) at
+ * `index.html#playlist`, with a synthetic list of 100,000 entries. Red: build and store the
  * cache; Green: read it (also after an app restart); 1: toggle hiding Turkish while reading;
- * Yellow: 100,000 entries as M3U text through the line pump and gzip; 0: delete the cache.
- * English developer text, not UI strings (CLAUDE.md section 4).
+ * Yellow: 100,000 entries as M3U text through the line pump, the parser and gzip; Blue: download
+ * and parse the list at `localStorage['dev_m3u_url']` (set it through `ares-inspect`) with the
+ * store; 0: delete both caches. English developer text, not UI strings (CLAUDE.md section 4).
  */
 
 const URL = 'http://dev.invalid/get.php?username=synthetic&password=100k';
@@ -84,9 +86,7 @@ export function PlaylistPage() {
       prefs: localStorageStore(),
       large: indexedDbLargeStore(),
       secrets,
-      parser: () => {
-        throw new Error('no parser before T-020');
-      },
+      parser: createM3uParser,
       stream: providerStream,
       appVersion: appinfo.version,
       profile: 0,
@@ -150,11 +150,16 @@ export function PlaylistPage() {
         hideTr = !hideTr;
         logLine(`Hide tr while reading: ${hideTr}`);
       } else if (e.keyCode === KEY.Yellow)
-        run('Line pump and gzip', async () => {
+        run('Line pump, parser and gzip', async () => {
           const bytes = new TextEncoder().encode(m3uText(synthetic()));
+          kept = null;
           const t0 = performance.now();
           let lines = 0;
-          const pump = new LinePump(() => lines++);
+          const parser = createM3uParser(new Set(), () => {});
+          const pump = new LinePump((l) => {
+            lines++;
+            parser.line(l);
+          });
           const gz =
             typeof CompressionStream !== 'undefined' ? new CompressionStream('gzip') : null;
           const w = gz?.writable.getWriter();
@@ -175,15 +180,36 @@ export function PlaylistPage() {
             void w?.write(c);
           }
           pump.end();
+          const parsed = parser.end();
+          kept = parsed;
           await w?.close();
           await reading;
           const t1 = performance.now();
-          return `${mb(bytes.length)} MB, ${lines} lines in ${Math.round(t1 - t0)} ms, gzip ${gz ? `${mb(gzBytes)} MB` : 'not available'}`;
+          return `${mb(bytes.length)} MB, ${lines} lines, ${parsed.items.length} items in ${Math.round(t1 - t0)} ms, gzip ${gz ? `${mb(gzBytes)} MB` : 'not available'}`;
+        });
+      else if (e.keyCode === KEY.Blue)
+        run('Download and parse', async () => {
+          const url = localStorage.getItem('dev_m3u_url');
+          if (!url) return "no localStorage['dev_m3u_url']";
+          kept = null;
+          const t0 = performance.now();
+          const ok = await store.load(url);
+          const t1 = performance.now();
+          kept = store.loaded;
+          const n = store.loaded?.items.length ?? 0;
+          return ok
+            ? `${n} items in ${Math.round(t1 - t0)} ms`
+            : `failed: ${store.state.error ?? store.state.refreshError}`;
         });
       else if (digitOf(e.keyCode) === 0)
         run('Delete cache', async () => {
           const large = indexedDbLargeStore();
-          const keys = (await large.keys()).filter((k) => k.startsWith(`pl_${keyOf(URL)}`));
+          const dev = localStorage.getItem('dev_m3u_url');
+          const keys = (await large.keys()).filter(
+            (k) =>
+              k.startsWith(`pl_${keyOf(URL)}`) ||
+              (dev !== null && k.startsWith(`pl_${keyOf(dev)}`)),
+          );
           for (const k of keys) await large.delete(k);
           const released = kept !== null;
           kept = null;
@@ -196,10 +222,10 @@ export function PlaylistPage() {
 
   return (
     <div style={{ padding: '96px', fontSize: '32px', lineHeight: 1.5 }}>
-      <h1 style={{ margin: '0 0 24px' }}>Playlist store (T-019)</h1>
+      <h1 style={{ margin: '0 0 24px' }}>Playlist store and M3U parser (T-019, T-020)</h1>
       <div style={{ opacity: 0.7 }}>
-        Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line pump
-        and gzip · 0: delete
+        Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line
+        pump, parser and gzip · Blue: download and parse dev_m3u_url · 0: delete
       </div>
       {log.map((l, i) => (
         <div key={i}>{l}</div>

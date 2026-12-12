@@ -17,12 +17,12 @@ import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
 import type { LargeStore } from '../platform/large-store';
 import { type Heap, heap as jsHeap } from '../platform/memory';
 import type { KeyValueStore } from '../platform/storage';
+import { catchupFile, saveParsed } from './catchup';
 import { ChunkWriter, dropUnfinished, openFile, removeFile } from './chunk-file';
 import { javaHashCode } from './java-hash';
 import { uaFor } from './playlist-ua';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
-import { isHostMismatch } from './tls-fallback';
 
 /**
  * Saved playlists, loading and the cache: Android `PlaylistStore.kt` (1.4.8 `f4a0360`).
@@ -37,8 +37,8 @@ import { isHostMismatch } from './tls-fallback';
  *
  * Both live in IndexedDB as chunked files (`src/data/chunk-file.ts`).
  *
- * Not here yet: the parser (T-020, through [PlaylistStoreDeps.parser]); `normalizeUrl` (T-020);
- * the Xtream API, category order and cut-list check (T-021); backup servers (T-022); several
+ * The parser comes in through [PlaylistStoreDeps.parser] (the app passes the M3U parser,
+ * `src/data/m3u-parser.ts`). Not here yet: the Xtream API, category order and cut-list check (T-021); backup servers (T-022); several
  * playlists, sublists and content modes (T-023); the language question and `askRequested` (T-024);
  * read-ahead at start and the refresh plans (T-025); demo mode (T-026); Stalker (T-061).
  */
@@ -143,8 +143,6 @@ const XTREAM = /^(https?:\/\/[^/]+)\/get\.php\?.*?username=([^&]+).*?password=([
 export const keyOf = (url: string): number => javaHashCode(url.trim());
 const binName = (u: string) => `pl_${keyOf(u)}.bin`;
 const gzName = (u: string) => `pl_${keyOf(u)}.m3u.gz`;
-/** Catch-up details from the list (written with T-020/T-039, deleted with the playlist). */
-const cuName = (u: string) => `pl_${keyOf(u)}.cu`;
 
 /** Download stopped before the end: retried like a lost connection, never stored. */
 class IncompleteDownload extends Error {}
@@ -227,25 +225,9 @@ function sig(l: readonly Item[]): number {
   return s;
 }
 
-/** Text for the user; German keys for `tr` (Android `PlaylistLogic.friendlyError`). */
-function friendly(e: unknown): string {
-  if (e instanceof PlaylistError) return e.message;
-  if (e instanceof ParseStop) return MSG_TOO_BIG;
-  if (isHostMismatch(e))
-    return 'Das Zertifikat des Anbieters passt nicht zur Server-Adresse. Beim Anbieter nach einer aktuellen Adresse fragen.';
-  if (e instanceof Error && e.message === 'Timed out')
-    return 'Zeitüberschreitung: Der Server antwortet nicht.';
-  return 'Verbindung unterbrochen. Bitte erneut versuchen.';
-}
-
-// shortcut: every network error is retried (Android skips unknown hosts, refused connections and
-// TLS errors); `fetch` and the service do not tell them apart yet. Upgrade when T-020's
-// PlaylistLogic ports `retryable` with the service's error codes.
-const retryable = (e: unknown) =>
-  !(e instanceof PlaylistError) &&
-  !(e instanceof ParseStop) &&
-  !(e instanceof Error && e.name === 'AbortError') &&
-  !isHostMismatch(e);
+/** Text for the user; German keys for `tr`. */
+const friendly = (e: unknown) =>
+  e instanceof ParseStop ? MSG_TOO_BIG : PlaylistLogic.friendlyError(e);
 
 export type PlaylistStore = ReturnType<typeof createPlaylistStore>;
 
@@ -408,7 +390,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   async function deleteFiles(u: string): Promise<void> {
     await removeFile(large, binName(u)).catch(() => {});
     await removeFile(large, gzName(u)).catch(() => {});
-    await large.delete(cuName(u)).catch(() => {});
+    await large.delete(catchupFile(u)).catch(() => {});
   }
 
   function saveTypeCounts(u: string, items: readonly Item[]): void {
@@ -544,7 +526,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         return await downloadAndParse(u, hidden, gzip ? new ChunkWriter(large, gzName(u)) : null);
       } catch (e) {
         if (cancelled) throw abortError();
-        if (!retryable(e)) throw e;
+        if (!PlaylistLogic.retryable(e)) throw e;
         last = e;
         if (attempt < ATTEMPTS - 1) {
           set({ phase: 'Verbindung unterbrochen – neuer Versuch …' });
@@ -641,6 +623,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       };
       set({ phase: 'Playlist wird gespeichert …', done: true });
       await writeCacheOf(u, l);
+      await saveParsed(large, u, p.catchup);
       show(l);
       return 'ok';
     } catch (e) {
@@ -664,8 +647,11 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   async function loadInner(url: string, o: LoadOptions): Promise<boolean> {
     await init();
     const save = o.save ?? false;
-    // shortcut: only trimmed; T-020 ports `PlaylistLogic.normalizeUrl` and calls it here.
-    const u = url.trim();
+    const u = PlaylistLogic.normalizeUrl(url);
+    if (u === null) {
+      set({ error: 'Bitte eine gültige Adresse eingeben (beginnt mit http:// oder https://).' });
+      return false;
+    }
     begin('Gespeicherte Playlist wird gelesen …');
     if (save) {
       const prev = await pending();
@@ -704,6 +690,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       };
       await writeCacheOf(u, l);
       saveTypeCounts(u, l.items);
+      await saveParsed(large, u, parsed.catchup);
       // The stored whole list is replaced only now, after the cache (Android `commitGz`)
       await gz?.commit().catch(() => gz.abort());
       if (before !== sig(l.items) || !usedCache || !loaded || !setEq(hidden, loaded.hidden))

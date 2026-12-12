@@ -13,6 +13,10 @@ Port the PIN (SHA-256 of `salt:pin`, with a JS SHA-256 fallback when `crypto.sub
 - [ ] Ported tests pass.
 - [ ] Hash equals Android for the same salt and PIN.
 
+## Notes from T-020
+
+- `PlaylistLogicTest.pinSperreNachFuenfFehlversuchen` (`PinGuard`, `ParentalLogic.kt`) was left out of T-020's port of `PlaylistLogicTest`; port it here.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Parental.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Parental.kt)

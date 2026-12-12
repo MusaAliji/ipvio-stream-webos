@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { tr } from '../i18n';
 import { TAB_HOME, back, exitNow, homeSignal, screenOf, startNav } from '../logic/nav-logic';
+import type { PlaylistStore } from '../data/playlist-store';
 import { exitApp, onRelaunch } from '../platform/lifecycle';
 import type { KeyValueStore } from '../platform/storage';
 import { useBack } from '../ui/back';
@@ -17,6 +18,8 @@ export interface AppProps {
   /** Preference files and the active profile, for "Continue watching". */
   store: KeyValueStore;
   profile: number;
+  /** The playlist store; its loaded list tells the player whether an item is listed. */
+  playlists: PlaylistStore;
 }
 
 /**
@@ -27,16 +30,24 @@ export interface AppProps {
  * T-055: the profile picker ("Who's watching?") goes in front of this when
  * `Profiles.needsPicker` (Android `App(pick)`).
  */
-export function App({ confirmExit, aspect, store, profile }: AppProps) {
+export function App({ confirmExit, aspect, store, profile, playlists }: AppProps) {
   // shortcut: start tab Home and nothing to add until the settings (T-052, `resolveStartTab`)
-  // and the playlist store (T-019: `adding` when no playlist is saved) exist.
+  // and the add screen (T-024: `adding` when no playlist is saved) exist.
   const [nav, setNav] = useState(() => startNav(TAB_HOME));
   const lastBack = useRef(0);
-  // shortcut: no Boomer mode, no loaded list, add screen not cancellable, until T-059, T-019 and T-024.
+  // shortcut: no Boomer mode, no loaded list, add screen not cancellable, until T-059, T-025 (the
+  // store loads the saved playlist at start) and T-024.
   const boomer = false;
   const hasList = false;
   const canCancelAdd = false;
   const screen = screenOf(nav, boomer, hasList);
+  // Android `seriesItem`: the playing title in the loaded playlist (never for live)
+  const play = nav.play;
+  const loaded = playlists.loaded;
+  const listed = useMemo(
+    () => play !== null && !play.live && (loaded?.items.some((i) => i.id === play.itemId) ?? false),
+    [play, loaded],
+  );
 
   useEffect(() => onRelaunch(() => setNav(homeSignal)), []);
 
@@ -61,6 +72,7 @@ export function App({ confirmExit, aspect, store, profile }: AppProps) {
           defaultAspect={aspect}
           store={store}
           profile={profile}
+          listed={listed}
         />
       ) : (
         <Placeholder

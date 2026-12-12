@@ -13,8 +13,12 @@ const UNKNOWN = LangTagLogic.UNKNOWN;
 
 /** Share of the JS heap the playlist may use at most (rest: UI, images, player, metadata). */
 const SHARE = 0.4;
-/** Memory per byte of the list, measured on Android (283,000 titles, 230 MB). */
-const FACTOR = 0.65;
+/**
+ * JS heap per byte of the list. Android measured 0.65 (283,000 titles, 230 MB, compact episodes);
+ * the 55UR80 needs 1.67 to 2.26 for parsed lists, so webOS uses the worst measured value
+ * (maintainer, T-020; docs/PARITY.md).
+ */
+const FACTOR = 2.3;
 
 const RUNNING = 'run';
 const FAILED = 'fail';

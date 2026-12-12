@@ -13,6 +13,10 @@ Port Browse and Categories screens with filters by genre, year, rating and count
 - [ ] Filters give the same results as Android on the same playlist.
 - [ ] Large categories scroll smoothly (virtualised grid).
 
+## Notes from T-023
+
+- Movies and Series filter by the chosen playlist with `createAreaSource(store).filter(items, tab, k)` (a duplicate movie hidden in "All" is swapped for that playlist's copy through `store.twin`). Categories follow `store.catOrder`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`BrowseScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/BrowseScreen.kt)

@@ -24,7 +24,7 @@ const scalar = (v: unknown): string | null =>
   typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null;
 
 /** Texts and numbers as text, booleans as "true"/"false", of a list only the first text or number. */
-function flat(o: Record<string, unknown>): Map<string, string> {
+export function flat(o: Record<string, unknown>): Map<string, string> {
   const f = new Map<string, string>();
   for (const k of Object.keys(o)) {
     const v = o[k];

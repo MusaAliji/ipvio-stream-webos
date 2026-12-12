@@ -18,6 +18,10 @@ Port the detail screen: info, actions (play, resume, favourite, my list, trailer
 - Port `WatchStore.target` (`Store.kt`): the current URL from the loaded playlist, the episode by season and number (`ResumeLogic.seasonEp` for old entries), and its "Resume #…: entry … → plays …" line in `resumeLog`.
 - The Resume button, "Play again", progress bars and watched marks read `watchStore` and `epProgress` (`src/data/watch.ts`); marking by hand is `epProgress.mark` plus dropping the resume point (`watchStore.remove`).
 
+## Notes from T-023
+
+- Opening a series loads its seasons when it is a placeholder: `createLazySeries({ episodeList: store.episodeList })` (`src/data/lazy-series.ts`, `isStub`, `full`, `load`; null = no answer). The chosen source per title is `variantPref` (`src/data/variant-pref.ts`, `ipvio_variants`), the argument of `pickVariant`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`DetailScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/DetailScreen.kt)

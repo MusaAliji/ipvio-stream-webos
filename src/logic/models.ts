@@ -3,7 +3,7 @@
  * reader, the M3U parser (`src/data/m3u-parser.ts`) and the screens share them without conversion.
  *
  * Not ported: `EpisodeTable` (Android's compact episode list); episodes stay plain arrays until a
- * measurement on the TV needs it (maintainer, T-020). `Item.mk` comes with the metadata (T-029).
+ * measurement on the TV needs it (maintainer, T-020). `Item.mk` is the function [movieKey].
  */
 import type { CatchupInfo } from './catchup-logic';
 import { QualityLogic } from './playback-logic';
@@ -110,6 +110,9 @@ export function item(
     added: p.added ?? 0,
   };
 }
+
+/** Android `Item.mk`: the same movie in another playlist has the same key ("Also show"). */
+export const movieKey = (i: Item): string => `${i.kind}|${i.title.toLowerCase()}|${i.year ?? 0}`;
 
 /** Result of parsing: shown entries; [counts]/[bytes] per language describe the whole list. */
 export interface ParsedPlaylist {

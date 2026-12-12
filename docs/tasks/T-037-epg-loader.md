@@ -13,6 +13,10 @@ Port the EPG loader: XMLTV (also `xmltv.php`), gzip via `DecompressionStream` or
 - [ ] A 100 MB guide loads on the 55UR80 without crashing; memory documented.
 - [ ] Now/next equals Android for the same guide.
 
+## Notes from T-023
+
+- `store.epgUrls` holds the TV guide addresses of all shown playlists ("Also show"); Android restarts the guide in `rebuild` only when those addresses or the channels change (`epgSig`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Epg.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Epg.kt)

@@ -15,6 +15,7 @@ import {
 import { javaHashCode } from './java-hash';
 import { ANSWERS, type Answer, provider } from './fake-provider.test-util';
 import { candidates, markFailed, markWorking } from './host-failover';
+import { createLazySeries } from './lazy-series';
 import { createM3uParser } from './m3u-parser';
 import { openPrefs } from './prefs';
 import type { Secrets } from './secrets';
@@ -530,6 +531,24 @@ describe('playlist store with an Xtream login', () => {
     expect(r.store.state.error).toBe(MSG_CANCEL);
     expect(r.net.api.open()).toBe(0);
   });
+
+  it('a lazy series loads its seasons on opening (LazySeries)', async () => {
+    const r = xt([{ status: 884 }], {
+      ...ANSWERS,
+      get_series_info: {
+        body: '{"episodes": {"1": [{"id": 7, "episode_num": 1}], "2": [{"id": 8, "episode_num": 1}]}}',
+      },
+    });
+    await r.store.load(URL_A, { save: true });
+    const lazy = createLazySeries({ episodeList: r.store.episodeList });
+    const dark = r.store.merged.visible().find((i) => i.title === 'Dark')!;
+    expect(lazy.isStub(dark)).toBe(true);
+    const full = await lazy.load(dark);
+    expect(full?.episodes.map((e) => [e.season, e.num, e.url])).toEqual([
+      [1, 1, 'http://h/series/u/p/7.mp4'],
+      [2, 1, 'http://h/series/u/p/8.mp4'],
+    ]);
+  });
 });
 
 describe('playlist store backup servers', () => {
@@ -583,5 +602,149 @@ describe('playlist store backup servers', () => {
     await store.setBackups(URL_M, ['b1.tld']);
     expect(prefs().getString(`xt_backup_${keyOf(URL_M)}`)).toBeNull();
     expect(candidates('http://h/list.m3u')).toEqual(['http://h/list.m3u']);
+  });
+});
+
+describe('playlist store "Also show" and content modes', () => {
+  const URL_N = 'http://k/list.m3u';
+  const ep = (host: string, n: string) =>
+    `#EXTINF:-1 group-title="Serien",Lost S01E0${n}\nhttp://${host}/series/lost${n}.mkv\n`;
+  const L1 =
+    '#EXTM3U\n#EXTINF:-1 group-title="DE",Das Erste\nhttp://a.tv/1.ts\n' +
+    '#EXTINF:-1 group-title="Filme",Matrix (1999)\nhttp://a.tv/movie/3.mkv\n' +
+    ep('a.tv', '1') +
+    ep('a.tv', '2');
+  const L2 =
+    '#EXTM3U\n#EXTINF:-1 group-title="DE",Das Erste\nhttp://b.tv/1.ts\n' +
+    '#EXTINF:-1 group-title="Filme",Matrix (1999)\nhttp://b.tv/movie/3.mkv\n' +
+    '#EXTINF:-1 group-title="Filme",Dune (2021)\nhttp://b.tv/movie/4.mkv\n' +
+    ep('b.tv', '2') +
+    ep('b.tv', '3');
+  const of = (items: readonly Item[], kind: Kind) => items.filter((i) => i.kind === kind);
+
+  /** M3U then URL_N added; URL_N is active, URL_M shown as well. */
+  async function two(o: Partial<PlaylistStoreDeps> & { env?: Env } = {}, more: Reply[] = []) {
+    const r = make([{ body: L1 }, { body: L2 }, ...more], { parser: createM3uParser, ...o });
+    await r.store.load(URL_M, { save: true });
+    await r.store.load(URL_N, { save: true });
+    await r.store.setShown(0, true);
+    return r;
+  }
+
+  it('two playlists combined show each title once, an episode of both as variants', async () => {
+    const { store, net, prefs } = await two();
+    expect(await store.applyMulti()).toBe(true);
+    expect(net.calls).toHaveLength(2); // the shown playlist came from its cache
+    expect(store.sourceNames).toEqual(['k', 'h']);
+    expect(store.shownIndex(0)).toBe(1);
+    expect(prefs().getString('multi')).toBe(String(keyOf(URL_M)));
+    const all = store.merged.visible();
+    expect(of(all, 'LIVE').map((i) => [i.url, i.src])).toEqual([
+      ['http://b.tv/1.ts', 0],
+      ['http://a.tv/1.ts', 1],
+    ]);
+    // Matrix of the second playlist is hidden in "All", but is its copy in the source filter
+    expect(of(all, 'MOVIE').map((i) => i.url)).toEqual([
+      'http://b.tv/movie/3.mkv',
+      'http://b.tv/movie/4.mkv',
+    ]);
+    const matrix = of(all, 'MOVIE')[0]!;
+    expect(store.twin(matrix, 1)?.url).toBe('http://a.tv/movie/3.mkv');
+    expect(titles(of(store.bySource(1), 'MOVIE'))).toEqual(['Matrix']);
+    const series = of(all, 'SERIES');
+    expect(series).toHaveLength(1);
+    expect(store.inSource(series[0]!, 1)).toBe(true);
+    expect(
+      series[0]!.episodes.map((e) => [e.num, e.url, e.variants.map((v) => `${v.label}:${v.url}`)]),
+    ).toEqual([
+      [1, 'http://a.tv/series/lost1.mkv', []],
+      [
+        2,
+        'http://b.tv/series/lost2.mkv',
+        [':http://b.tv/series/lost2.mkv', 'h:http://a.tv/series/lost2.mkv'],
+      ],
+      [3, 'http://b.tv/series/lost3.mkv', []],
+    ]);
+    expect(store.epgUrls).toEqual([]);
+  });
+
+  it('the selection survives a restart; both playlists come from the cache', async () => {
+    const first = await two();
+    await first.store.applyMulti();
+    const second = make([], { parser: createM3uParser, env: first.env });
+    await second.store.init();
+    expect(await second.store.load(URL_N, { skipNetworkWhenCached: true })).toBe(true);
+    expect(second.net.calls).toEqual([]);
+    expect(second.store.merged.items).toHaveLength(first.store.merged.items.length);
+    await second.store.setShown(0, false);
+    await second.store.applyMulti();
+    expect(second.store.sourceNames).toEqual(['k']);
+    expect(second.store.merged.shadow.size).toBe(0);
+  });
+
+  it('a refresh renews the shown playlists from the server too', async () => {
+    const { store, net } = await two({}, [
+      { body: L2 },
+      { body: L1.replace('Matrix (1999)', 'Heat (1995)') },
+      { body: L2 },
+    ]);
+    await store.applyMulti();
+    expect(await store.load(URL_N)).toBe(true);
+    expect(net.calls.map((c) => c.url)).toEqual([URL_M, URL_N, URL_N, URL_M]);
+    expect(titles(of(store.merged.visible(), 'MOVIE'))).toEqual(['Matrix', 'Dune', 'Heat']);
+    // Its server gone: the stored copy of the shown playlist stays, without a notice
+    expect(await store.load(URL_N)).toBe(true);
+    expect(store.extraError).toBeNull();
+    expect(titles(of(store.merged.visible(), 'MOVIE'))).toEqual(['Matrix', 'Dune', 'Heat']);
+  });
+
+  it('content mode: applied at once from memory, and when parsing again', async () => {
+    const { store, env } = await two();
+    await store.applyMulti();
+    store.setMode(URL_M, 1); // Live TV only
+    expect(store.mode(URL_M)).toBe(1);
+    expect(openPrefs(env.prefs, 'ipvio_plmode', 0).getInt(`m_${javaHashCode(URL_M)}`, 0)).toBe(1);
+    store.applyMode();
+    expect(store.bySource(1).map((i) => i.kind)).toEqual(['LIVE']);
+    expect(store.merged.shadow.size).toBe(0);
+    expect(await store.reapplyLanguages()).toBe(true);
+    expect((await store.readHeader(URL_M))?.hidden).toEqual(new Set(['~vod']));
+    expect(store.bySource(1).map((i) => i.kind)).toEqual(['LIVE']);
+    // Movies & series only, for the active playlist
+    store.setMode(URL_N, 2);
+    await store.reapplyLanguages();
+    expect(of(store.bySource(0), 'LIVE')).toEqual([]);
+  });
+
+  it('remove drops the playlist from "Also show" and from the shown list', async () => {
+    const { store, prefs } = await two();
+    await store.applyMulti();
+    await store.activate(1);
+    await store.remove(0);
+    expect(store.sourceNames).toEqual(['k']);
+    expect(prefs().getString('multi')).toBe('');
+  });
+
+  it('a further playlist that does not fit next to the active one is not loaded', async () => {
+    let heap = { used: 0, limit: 1e12 };
+    const { store } = await two({ heap: () => heap });
+    // The heap reading is frozen (webOS 25): the active list's bytes count against the budget
+    heap = { used: 0, limit: 10 };
+    await store.applyMulti();
+    expect(store.extraError).toBe('Zu wenig Speicher für eine weitere Playlist auf diesem Gerät.');
+    expect(store.sourceNames).toEqual(['k']);
+    heap = { used: 7e11, limit: 1e12 }; // Android `heapTight(0.6)`
+    await store.applyMulti();
+    expect(store.extraError).toBe('Zu wenig Speicher für eine weitere Playlist auf diesem Gerät.');
+  });
+
+  it('a further playlist that fails names itself and the active one stays', async () => {
+    const { store, env } = await two();
+    await env.large.delete(`pl_${keyOf(URL_M)}.bin`);
+    await env.large.delete(`pl_${keyOf(URL_M)}.m3u.gz`);
+    await store.applyMulti(); // nothing stored and the network has no more answers
+    expect(store.extraError).toMatch(/^h: /);
+    expect(store.sourceNames).toEqual(['k']);
+    expect(store.merged.items.length).toBeGreaterThan(0);
   });
 });

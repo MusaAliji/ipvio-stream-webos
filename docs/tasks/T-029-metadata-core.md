@@ -14,6 +14,10 @@ Port the metadata client and cache (`meta3/` into IndexedDB): TMDB details, post
 - [ ] Cache respects freshness rules.
 - [ ] Ported tests pass.
 
+## Notes from T-020
+
+- `Item.mk` is not ported (`src/logic/models.ts`); `CoreLogicTest.item_cacheSchluesselBleibtBeiCopy` waits for it. `PlaylistLogic.firstPerKey` is ported for the rows.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Meta.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Meta.kt)

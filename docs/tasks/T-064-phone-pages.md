@@ -13,6 +13,10 @@ Port the phone web pages and features: QR code, quick setup (M3U link, Xtream lo
 - [ ] Every feature from README "Your phone as the remote" works.
 - [ ] Ported tests pass.
 
+## Notes from T-020
+
+- `PlaylistLogic.normalizeUrl` keeps Android's rule for uploaded files (`file:///…/files/imports/….m3u`, no ".."); adjust it to where the webOS upload stores the file.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`RemoteLogic.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/RemoteLogic.kt)

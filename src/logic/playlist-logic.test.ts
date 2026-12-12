@@ -4,7 +4,7 @@ import { PlaylistError, PlaylistLogic } from './playlist-logic';
 
 // Ported from Android `PlaylistLogicTest.kt` (1.4.8 `f4a0360`): `adressen`,
 // `xtreamKodiertSonderzeichen`, `fehlertexteZeigenNieDieAdresse` and `Runde14ListTest.ersterJeSchluessel`.
-// `PinGuard` comes with the parental lock (T-055). The error cases use the errors webOS gives:
+// `PinGuard` comes with the parental lock (T-056). The error cases use the errors webOS gives:
 // `fetch` and Node's messages through the JS service instead of Java exception classes.
 
 const err = (message: string, name?: string) => {
@@ -85,7 +85,17 @@ describe('PlaylistLogic', () => {
     expect(f(new TypeError('Failed to fetch'))).toBe(
       'Verbindung unterbrochen. Bitte erneut versuchen.',
     );
+    expect(f(new TypeError('network error'))).toBe(
+      'Verbindung unterbrochen. Bitte erneut versuchen.',
+    );
+    // a fault of the app itself (Android: not an IOException), never shown as a lost connection
+    expect(f(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(
+      'Laden fehlgeschlagen (TypeError).',
+    );
     expect(f(err('x', 'RangeError'))).toBe('Laden fehlgeschlagen (RangeError).');
+    // out of memory (Android `OutOfMemoryError`): the add screen then offers fewer languages
+    expect(f(new RangeError('Invalid string length'))).toBe(PlaylistLogic.TOO_BIG_HINT);
+    expect(f(new RangeError('Array buffer allocation failed'))).toBe(PlaylistLogic.TOO_BIG_HINT);
   });
 
   it('retries only a lost connection or a timeout', () => {
@@ -102,6 +112,8 @@ describe('PlaylistLogic', () => {
     expect(r(err('Bad address'))).toBe(false);
     expect(r(err('write ENOSPC'))).toBe(false);
     expect(r(err('x', 'RangeError'))).toBe(false);
+    expect(r(new RangeError('Invalid array length'))).toBe(false);
+    expect(r(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(false);
   });
 
   it('keeps the first element per key', () => {

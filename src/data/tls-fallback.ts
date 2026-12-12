@@ -13,8 +13,6 @@ import { openPrefs } from './prefs';
  * failed `fetch` always ends in the service (T-017). Off the TV nothing is ever asked.
  */
 
-export { isHostMismatch };
-
 const FILE = 'ipvio_tls';
 const KEY = 'agreed';
 

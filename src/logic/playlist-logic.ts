@@ -29,8 +29,17 @@ const REFUSED = /ECONNREFUSED/;
 const TIMEOUT = /^Timed out$|ETIMEDOUT/;
 const TLS = /certificate|SSL|EPROTO/i;
 const NO_SPACE = /ENOSPC|No space left/i;
-/** Errors of the app itself, not of the connection (Android: anything not an `IOException`). */
+/** V8's out-of-memory messages (Android `OutOfMemoryError`). */
+const OUT_OF_MEMORY = /Invalid (?:string|array|typed array) length|allocation failed/;
 const PROGRAM = new Set(['RangeError', 'ReferenceError', 'SyntaxError', 'EvalError']);
+
+/**
+ * A fault of the app itself, not of the connection (Android: anything not an `IOException`). A
+ * `TypeError` is one too, except `fetch`'s own network failures ("Failed to fetch", "network error", "Error in body stream").
+ */
+const program = (e: Error) =>
+  PROGRAM.has(e.name) || (e.name === 'TypeError' && !/fetch|network|body stream/i.test(e.message));
+const outOfMemory = (e: Error) => e.name === 'RangeError' && OUT_OF_MEMORY.test(e.message);
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -64,8 +73,9 @@ export const PlaylistLogic = {
   normalizeUrl(raw: string): string | null {
     const u = raw.trim();
     if (u === '' || u.length > MAX_LEN) return null;
-    // shortcut: a Stalker portal ("stalker:…") is refused until T-061 ports `StalkerLogic`.
-    // Uploaded playlist file in the app folder (Android path; the webOS upload comes with T-066)
+    // shortcut: a Stalker portal ("stalker:…") is refused here until T-061 ports `StalkerLogic`.
+
+    // shortcut: an uploaded file in Android's app folder; T-064 points this at the webOS upload.
     if (u.startsWith('file:///'))
       return u.includes('/files/imports/') && u.toLowerCase().endsWith('.m3u') && !u.includes('..')
         ? u
@@ -107,7 +117,7 @@ export const PlaylistLogic = {
     if (!(e instanceof Error)) return false;
     if (e instanceof PlaylistError || e instanceof ParseStop || e.name === 'AbortError')
       return false;
-    if (PROGRAM.has(e.name) || PlaylistLogic.noSpace(e)) return false;
+    if (program(e) || PlaylistLogic.noSpace(e)) return false;
     const m = e.message;
     return !UNKNOWN_HOST.test(m) && !REFUSED.test(m) && !TLS.test(m) && m !== 'Bad address';
   },
@@ -126,7 +136,8 @@ export const PlaylistLogic = {
     if (TLS.test(m)) return 'Sichere Verbindung fehlgeschlagen (Zertifikat).';
     if (m === 'Bad address') return 'Ungültige Adresse.';
     if (PlaylistLogic.noSpace(e)) return PlaylistLogic.NO_SPACE;
-    if (PROGRAM.has(e.name)) return `Laden fehlgeschlagen (${e.name}).`;
+    if (outOfMemory(e)) return PlaylistLogic.TOO_BIG_HINT;
+    if (program(e)) return `Laden fehlgeschlagen (${e.name}).`;
     return 'Verbindung unterbrochen. Bitte erneut versuchen.';
   },
 };

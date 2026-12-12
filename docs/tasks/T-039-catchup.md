@@ -13,6 +13,11 @@ Port catch-up URL building (Xtream `timeshift` and `timeshift_abs`, M3U `catchup
 - [ ] Watch from start and archive work on a provider with catch-up.
 - [ ] Ported tests pass.
 
+## Notes from T-020
+
+- Ported: the parse side of `CatchupLogic` (`fromInfo`, `modeOf`, `xtreamLive`, `mentions`, `encode`, `decode`) in `src/logic/catchup-logic.ts` with those `CatchupLogicTest` cases, and `ParsedPlaylist.catchup` from the parser. Left here: `url`, `fill`, `format`, `stamp`, `canPlay`, `merge`, `apiInt`, `neighbour`, `archived` and their tests.
+- `src/data/catchup.ts` writes `pl_<hash>.cu` (Android `Catchup.saveParsed`, `#cu1` text in the LargeStore) and has the file reader privately; the Xtream query (`#xt`, `[x]`), the time zone (`#tz`) and `Catchup.of`/`start` come here.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Catchup.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Catchup.kt)

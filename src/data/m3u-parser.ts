@@ -29,24 +29,44 @@ import type { PlaylistParser } from './playlist-store';
  * Episodes are plain arrays, not Android's compact `EpisodeTable` (maintainer, T-020).
  */
 
-// Java's `\s` (ASCII only); JavaScript's would also match no-break and other Unicode spaces.
-const W = '[ \\t\\n\\x0B\\f\\r]';
+/*
+ * Android runs these on ICU, where `\s` is Unicode white space (JavaScript's `\s` is the same but
+ * for U+FEFF and U+0085) and `\b` is a Unicode word boundary: a word character is
+ * [WORD] (developer.android.com, `Pattern`). JavaScript's `\b` is ASCII only, so the words below
+ * are searched without it and their neighbours checked with [WORD] ([bounded]). One class only:
+ * Babel lowers `\p{…}` for Chromium 53 into a large character class.
+ */
+const WORD = /[\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\p{Join_Control}]/u;
 // Episode up to 4 digits: anime like One Piece have over 1,000 episodes
-const SE = new RegExp(
-  `^(.*?)[ \\t\\n\\x0B\\f\\r._-]*[Ss](\\d{1,2})[ \\t\\n\\x0B\\f\\r._-]*[Ee](\\d{1,4})`,
-);
+const SE = /^(.*?)[\s._-]*[Ss](\d{1,2})[\s._-]*[Ee](\d{1,4})/;
 const YEAR = /[([]((?:19|20)\d{2})[)\]]/;
-const PREFIX = new RegExp(`^${W}*[A-Za-z]{2,3}${W}*[|:]${W}*`);
-const LANG = new RegExp(`^${W}*([A-Za-z]{2,3})${W}*[|:]`);
+const PREFIX = /^\s*[A-Za-z]{2,3}\s*[|:]\s*/;
+const LANG = /^\s*([A-Za-z]{2,3})\s*[|:]/;
 const BRACKETS = /[([][^)\]]*[)\]]/g;
-const TAGS = /\b(4K|UHD|FHD|HD|HEVC|H265|1080p|720p|MULTI|GERMAN|DUAL)\b/gi;
-const SPACES = new RegExp(`${W}{2,}`, 'g');
+const TAGS = /4K|UHD|FHD|HD|HEVC|H265|1080p|720p|MULTI|GERMAN|DUAL/giu;
+const SPACES = /\s{2,}/g;
 const EDGES = /^[-|:. ]+|[-|:. ]+$/g;
-const VOD_GROUP = /film|movie|vod|kino|cinema/i;
-const Q4K = /\b(4K|UHD|2160p?)\b/i;
-const QFHD = /\b(FHD|1080[pi]?)\b/i;
-const QHD = /\b(HD|720p?)\b/i;
+const VOD_GROUP = /film|movie|vod|kino|cinema/iu;
+const Q4K = /4K|UHD|2160p?/giu;
+const QFHD = /FHD|1080[pi]?/giu;
+const QHD = /HD|720p?/giu;
 const OTHER = 'Sonstige';
+
+/** No word character (Android's `\b`) right before [from] and at [end]; surrogate pairs count as one. */
+function bounded(s: string, from: number, end: number): boolean {
+  const low = from > 1 && s.charCodeAt(from - 1) >= 0xdc00 && s.charCodeAt(from - 1) <= 0xdfff;
+  const before = from > 0 ? s.slice(low ? from - 2 : from - 1, from) : '';
+  const after = end < s.length ? String.fromCodePoint(s.codePointAt(end)!) : '';
+  return !WORD.test(before) && !WORD.test(after);
+}
+
+/** Android `\b(…)\b` with the global [re]: is there a match with word boundaries on both sides? */
+function hasWord(re: RegExp, s: string): boolean {
+  re.lastIndex = 0;
+  for (let m = re.exec(s); m !== null; m = re.exec(s))
+    if (bounded(s, m.index, m.index + m[0].length)) return true;
+  return false;
+}
 
 /** Ends in .mp4, .mkv or .avi (any case), optionally followed by a query. */
 function isVideoFile(url: string): boolean {
@@ -87,7 +107,7 @@ function mayHaveQuality(s: string): boolean {
 function quality(name: string, group: string): string | null {
   if (!mayHaveQuality(name) && !mayHaveQuality(group)) return null;
   const s = `${name} ${group}`;
-  return Q4K.test(s) ? '4K' : QFHD.test(s) ? 'FHD' : QHD.test(s) ? 'HD' : null;
+  return hasWord(Q4K, s) ? '4K' : hasWord(QFHD, s) ? 'FHD' : hasWord(QHD, s) ? 'HD' : null;
 }
 
 /** The episode pattern needs an "S" directly followed by a digit; names without it skip the regex. */
@@ -129,7 +149,13 @@ function epgFromHeader(first: string | null): string[] {
 function clean(raw: string): string {
   let t = LangTagLogic.stripDashTag(raw.replace(PREFIX, ''));
   if (t.includes('(') || t.includes('[')) t = t.replace(BRACKETS, '');
-  t = t.replace(TAGS, '').replace(SPACES, ' ').trim().replace(EDGES, '');
+  t = t
+    .replace(TAGS, (m: string, at: number, all: string) =>
+      bounded(all, at, at + m.length) ? '' : m,
+    )
+    .replace(SPACES, ' ')
+    .trim()
+    .replace(EDGES, '');
   return t.trim() === '' ? raw.trim() : t;
 }
 
@@ -165,7 +191,7 @@ interface Kinded {
  * Lines → entries, and the counting both passes share: titles and bytes per language, series
  * once per language. [onEntry] returns the bytes it showed, which go to [check] every 2,000 entries.
  */
-function counter(
+function entryReader(
   check: (shownBytes: number) => void,
   onEntry: (e: Entry, k: Kinded) => boolean,
   onHeader: (l: string) => void = () => {},
@@ -329,7 +355,7 @@ export function createM3uParser(
   let header: string | null = null;
   let headCu: CatchupInfo | null = null;
 
-  const c = counter(
+  const c = entryReader(
     check,
     (e, kd) => {
       if (LangTagLogic.hides(hidden, kd.lang, kd.kind)) return false;
@@ -439,7 +465,7 @@ export function createM3uParser(
 
 /** The quick pass without building titles: titles and bytes per language (for the language choice, T-024). */
 export function createM3uScanner(check: (shownBytes: number) => void) {
-  const c = counter(check, () => true);
+  const c = entryReader(check, () => true);
   return {
     line: c.line,
     end: (): PlaylistScan => ({ counts: c.titles, bytes: c.bytes, entries: c.entries }),

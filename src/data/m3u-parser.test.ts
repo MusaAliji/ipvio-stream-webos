@@ -162,6 +162,32 @@ http://h/series/u/p/1051.mkv
   });
 });
 
+// Android runs java.util.regex on ICU: `\s` is Unicode white space, `\w`/`\b` know every script
+// (developer.android.com Pattern: "Unicode character classes are always used"). The JVM tests above
+// run on the JDK's ASCII classes, so these cases are not from Android's tests.
+describe('M3U parser: Android (ICU) regex classes', () => {
+  it('a no-break space counts as white space in the series key', () => {
+    const items = parse(`#EXTM3U
+#EXTINF:-1 group-title="Serien",Dark\u00a0 Side S01E01
+http://h/series/u/p/1.mkv
+`);
+    expect(items[0]!.id).toBe('s_dark side');
+  });
+
+  it('a tag glued to a non-Latin word is no tag', () => {
+    const items = parse(`#EXTM3U
+#EXTINF:-1 group-title="Filme",РоссияHD
+http://h/movie/u/p/1.mkv
+#EXTINF:-1 group-title="Filme",Россия HD
+http://h/movie/u/p/2.mkv
+`);
+    expect(items.map((i) => [i.title, i.quality])).toEqual([
+      ['РоссияHD', null],
+      ['Россия', 'HD'],
+    ]);
+  });
+});
+
 describe('M3U parser: CatchupLogicTest', () => {
   it('the playlist gives the archive', () => {
     const p = parseM3u(`#EXTM3U

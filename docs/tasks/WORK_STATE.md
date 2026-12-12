@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-021 Xtream source (#21), branch `feat/T-021-xtream-source`, into `dev` (no PR yet).
+- **Current task:** T-021 Xtream source (#21), branch `feat/T-021-xtream-source`, PR #109 into `dev`.
 - **Decisions (maintainer, 2026-12-12):** movies and series that arrive while the channels load wait in memory as M3U lines (`shortcut:`); own streaming JSON reader; `ProviderInfo` and `ProviderLogic.sameName` to T-029, `episodeList` to T-023; device run with a synthetic Xtream server by the agent, a real account by the maintainer; progress counts the parsing of waiting parts (ends above the list size).
 - **Done:** `src/logic/xtream-logic.ts`, `json-list-reader.ts`, `provider-logic.ts` (+ tests), `src/data/xtream-api.ts` (+ test, fake provider `fake-provider.test-util.ts`), store: get.php → player_api.php fallback, `xt_api_<hash>`, non-M3U and cut-list checks, `fetchOrder`; dev page `#playlist` progress line. Docs: task file, CHANGELOG, ARCHITECTURE, PARITY (two rows, approved), notes in T-023 and T-029.
 - **Review (two-axis, this session):** fixed: requests started after a failed or cancelled `write`; a waiting part held twice while parsed. Not changed: details in the task file.
@@ -8,7 +8,7 @@
 - **Open problems:**
   - A real provider account on the 55UR80 (maintainer, device steps in the task file).
   - Chromium 53 / Node 0.12: the JSON reader and parallel service requests are unmeasured (T-082).
-- **Next step:** maintainer reviews; push and open the PR when asked.
+- **Next step:** maintainer reviews and merges PR #109; runs a real Xtream account (device steps in the PR).
 
 ## Previous task
 

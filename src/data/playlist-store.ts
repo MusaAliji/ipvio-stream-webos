@@ -2,7 +2,8 @@ import { HostFailoverLogic } from '../logic/host-failover-logic';
 import { LangTagLogic } from '../logic/lang-tag-logic';
 import { LinePump } from '../logic/line-pump';
 import { LoadLogic, type Pending } from '../logic/load-logic';
-import { type Item, type ParsedPlaylist, ParseStop } from '../logic/models';
+import { type Episode, type Item, movieKey, type ParsedPlaylist, ParseStop } from '../logic/models';
+import { Merged, MultiLogic } from '../logic/multi-logic';
 import {
   type Cached,
   CHUNK,
@@ -13,6 +14,7 @@ import {
 } from '../logic/playlist-cache-io';
 import { PlaylistCountLogic, type TypeCounts } from '../logic/playlist-count-logic';
 import { PlaylistError, PlaylistLogic } from '../logic/playlist-logic';
+import { PlaylistModeLogic } from '../logic/playlist-mode-logic';
 import { refreshDelayMs } from '../logic/startup-logic';
 import { type Acct, XtreamLogic } from '../logic/xtream-logic';
 import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
@@ -44,8 +46,14 @@ import { createXtreamApi, type XtreamApi } from './xtream-api';
  * The parser comes in through [PlaylistStoreDeps.parser] (the app passes the M3U parser,
  * `src/data/m3u-parser.ts`). An Xtream login whose get.php fails, is no list or arrives cut off
  * loads through player_api.php instead (`src/data/xtream-api.ts`). Backup servers of an Xtream login
- * are saved here and handed to `src/data/host-failover.ts`. Not here yet: several playlists, sublists and content modes (T-023); the language question and `askRequested` (T-024);
- * read-ahead at start and the refresh plans (T-025); demo mode (T-026); Stalker (T-061).
+ * are saved here and handed to `src/data/host-failover.ts`.
+ *
+ * "Also show" (Android `MultiLogic`): further playlists load from their cache (else the stored
+ * whole list, else the server) next to the active one, and [rebuild] merges them after each
+ * playlist's content mode (`ipvio_plmode`) is applied. Screens read [merged].
+ *
+ * Not here yet: the language question and `askRequested` (T-024); read-ahead at start and the
+ * refresh plans (T-025); demo mode (T-026); Stalker (T-061); sublists (T-067).
  */
 
 export interface PL {
@@ -141,12 +149,15 @@ export const MSG_INCOMPLETE =
 const MSG_NO_DATA = 'Der Server hat keine Daten geliefert.';
 const MSG_EMPTY = 'Keine Sender in der Playlist gefunden.';
 const MSG_INVALID = 'Der Server hat keine gültige Playlist geliefert.';
+const MSG_EXTRA_MEMORY = 'Zu wenig Speicher für eine weitere Playlist auf diesem Gerät.';
 
 const READ_TIMEOUT_MS = 120_000; // Android `Net.withTimeouts(20, 120)`
 const ATTEMPTS = 3;
 const RETRY_WAIT_MS = 3000;
 /** The guard stops parsing when the JS heap is this full (Android `heapTight(0.85)`). */
 const HEAP_STOP = 0.85;
+/** No further playlist is loaded when the JS heap is this full (Android `heapTight(0.6)`). */
+const HEAP_EXTRA = 0.6;
 const XTREAM = /^(https?:\/\/[^/]+)\/get\.php\?.*?username=([^&]+).*?password=([^&]+)/;
 /** Android `PlaylistStore.UA`, sent for the category requests. */
 const BROWSER_UA =
@@ -270,6 +281,19 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
   let askNext = false;
   let transfer: HttpTransfer | null = null;
   let xapi: XtreamApi | null = null;
+  /** "Also show": keys ([keyOf]) of the further shown playlists. */
+  let multi = new Set<number>();
+  /** Loaded further playlists by address, in no order ([extraUrls] gives it). */
+  const extras = new Map<string, Loaded>();
+  let merged = Merged.EMPTY;
+  let sourceNames: string[] = [];
+  let catOrder = new Map<string, number>();
+  let epgUrls: string[] = [];
+  /** Duplicate movies hidden in "All", by "source|movie key". */
+  let twins = new Map<string, Item>();
+  let extraError: string | null = null;
+  /** Address of the list being parsed; the other lists in memory count against [budget]. */
+  let parsing: string | null = null;
   const state: LoadState = {
     loading: false,
     phase: '',
@@ -313,6 +337,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     const old = p.getString('url');
     if (lists.length === 0 && old !== null) lists.push({ name: hostOf(old), url: old });
     active = Math.min(Math.max(p.getInt('active', 0), 0), Math.max(lists.length - 1, 0));
+    multi = MultiLogic.decodeKeys(p.getString('multi'));
     initHostFailover(d.prefs);
     syncFailover();
     if (enc === null && lists.length > 0) await persist();
@@ -331,7 +356,11 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       const p = prefs();
       const prev = p.getString('lists_enc');
       const unreadable = prev !== null && (await d.secrets.decrypt(prev)) === null;
-      const e = p.edit().putInt('active', active).remove('url');
+      const e = p
+        .edit()
+        .putInt('active', active)
+        .putString('multi', MultiLogic.encodeKeys(multi))
+        .remove('url');
       // Never replace an unreadable saved list without keeping it.
       if (unreadable && !p.contains('lists_enc_unreadable'))
         e.putString('lists_enc_unreadable', prev);
@@ -481,7 +510,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
 
   function budget(): number {
     const h = heapOf();
-    return h ? LoadLogic.budget(h.limit) : Number.POSITIVE_INFINITY;
+    if (!h) return Number.POSITIVE_INFINITY;
+    return LoadLogic.budget(h.limit) - (parsing === null ? 0 : inMemory(parsing));
   }
 
   /**
@@ -506,7 +536,144 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
 
   function show(l: Loaded): void {
     loaded = l;
+    rebuild();
+  }
+
+  // ---------------------------------------------------------------- "Also show" and content modes
+
+  const modePrefs = () => openPrefs(d.prefs, 'ipvio_plmode', 0);
+  const modeKey = (u: string) => `m_${javaHashCode(PlaylistLogic.normalizeUrl(u) ?? u.trim())}`;
+  const modeOf = (u: string) => PlaylistModeLogic.coerce(modePrefs().getInt(modeKey(u), 0));
+  /** Hidden languages of [u] plus its content mode (Android `PlaylistMode.withMode`). */
+  const hiddenFor = (u: string) => PlaylistModeLogic.withMode(modeOf(u), hiddenLangs());
+  const nameOf = (u: string) => lists.find((l) => l.url === u)?.name ?? hostOf(u);
+  const isShown = (i: number) =>
+    i === active || (i >= 0 && i < lists.length && multi.has(keyOf(lists[i]!.url)));
+
+  /** Further shown playlists (without the active one), in list order. */
+  const extraUrls = () => lists.filter((_, i) => i !== active && isShown(i)).map((l) => l.url);
+
+  /**
+   * Shown bytes of the lists in memory other than [u]. webOS 25 freezes the heap reading (see
+   * [guard]), so a further list must fit in the budget next to them.
+   */
+  function inMemory(u: string): number {
+    let n = 0;
+    for (const l of [loaded, ...extras.values()])
+      if (l !== null && l.url !== u) n += LoadLogic.estimate(l.bytes, l.hidden);
+    return n;
+  }
+
+  /** Builds the shown list from the active and the loaded further playlists. */
+  function rebuild(): void {
+    const l = loaded;
+    if (l === null) {
+      merged = Merged.EMPTY;
+      sourceNames = [];
+      catOrder = new Map();
+      epgUrls = [];
+      twins = new Map();
+      set({});
+      return;
+    }
+    const urls = extraUrls();
+    for (const u of [...extras.keys()]) if (!urls.includes(u)) extras.delete(u);
+    const ex = urls.flatMap((u) => extras.get(u) ?? []);
+    const all = [l, ...ex];
+    const names = all.map((x) => nameOf(x.url));
+    // The content mode of each playlist applies before merging
+    const m = MultiLogic.merge(
+      all.map((x) => PlaylistModeLogic.filter(modeOf(x.url), x.items)),
+      names,
+    );
+    const t = new Map<string, Item>();
+    if (m.shadow.size > 0)
+      for (const it of m.items) {
+        const k = `${it.src}|${movieKey(it)}`;
+        if (m.shadow.has(it.id) && !t.has(k)) t.set(k, it);
+      }
+    twins = t;
+    merged = m;
+    sourceNames = names;
+    epgUrls = [...new Set(all.flatMap((x) => x.epg))];
+    catOrder = MultiLogic.mergeOrder(all.map((x) => x.order));
     set({});
+  }
+
+  /** Further playlists: [network] = from the server, otherwise only missing ones (cache first). */
+  async function loadExtras(network: boolean): Promise<void> {
+    const urls = extraUrls();
+    extraError = null;
+    if (urls.length === 0) {
+      if (extras.size > 0) {
+        extras.clear();
+        rebuild();
+      }
+      return;
+    }
+    let changed = false;
+    const was = parsing;
+    try {
+      for (const u of urls) {
+        if (!network && extras.has(u)) continue;
+        if (cancelled) throw abortError();
+        parsing = u;
+        const h = heapOf();
+        if (budget() <= 0 || (h && h.used > h.limit * HEAP_EXTRA)) {
+          extraError = MSG_EXTRA_MEMORY;
+          break;
+        }
+        set({ phase: 'Weitere Playlist wird geladen: ' + nameOf(u) });
+        let r: Loaded | null;
+        try {
+          r = await loadExtra(u, network);
+        } catch (e) {
+          rethrowAbort(e);
+          // Server not reachable: take the stored state if there is one
+          const old = network ? await loadExtra(u, false, false).catch(() => null) : null;
+          if (old === null) extraError = `${nameOf(u)}: ${friendly(e)}`;
+          r = old;
+        }
+        if (r !== null) {
+          extras.set(u, r);
+          changed = true;
+        }
+      }
+    } finally {
+      parsing = was;
+    }
+    if (changed || [...extras.keys()].some((u) => !urls.includes(u))) rebuild();
+  }
+
+  /** One further playlist: stored copy unless [network], else (and if allowed) a download. */
+  async function loadExtra(u: string, network: boolean, download = true): Promise<Loaded | null> {
+    const hidden = hiddenFor(u);
+    if (!network) {
+      const l = await localList(u, hidden, true);
+      if (l !== null || !download) return l;
+    }
+    const { parsed, gz } = await downloadWithRetry(u, hidden);
+    if (parsed.counts.size === 0) {
+      void gz?.abort();
+      throw new PlaylistError(MSG_EMPTY);
+    }
+    const l: Loaded = {
+      url: u,
+      items: parsed.items,
+      epg: epgFor(u, parsed.epgUrls),
+      order: await fetchOrder(u),
+      counts: parsed.counts,
+      bytes: parsed.bytes,
+      hidden,
+    };
+    if (cancelled) {
+      void gz?.abort();
+      throw abortError();
+    }
+    await writeCacheOf(u, l);
+    await saveParsed(large, u, parsed.catchup);
+    await gz?.commit().catch(() => gz.abort());
+    return l;
   }
 
   /**
@@ -609,6 +776,10 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
 
   const gzWriter = (u: string) => (gzip ? new ChunkWriter(large, gzName(u)) : null);
   const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
+  /** For a step whose failure is not the load's (Android's runCatching that lets cancellation through). */
+  const rethrowAbort = (e: unknown) => {
+    if (cancelled || isAbort(e)) throw e;
+  };
 
   /**
    * Android `download`: an Xtream login tries get.php first; when that fails, is no list or
@@ -853,8 +1024,15 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
 
   type Local = 'ok' | 'none' | 'failed';
 
-  /** The stored list: the cache if it was written for [hidden], otherwise (if allowed) the gzipped whole list. */
-  async function fromLocal(u: string, hidden: Set<string>, allowGz: boolean): Promise<Local> {
+  /**
+   * The stored list: the cache if it was written for [hidden], otherwise (if allowed) the gzipped
+   * whole list, parsed again and cached. Null = none; throws when the whole list fails to parse.
+   */
+  async function localList(
+    u: string,
+    hidden: Set<string>,
+    allowGz: boolean,
+  ): Promise<Loaded | null> {
     const head = await readHeaderOf(u);
     if (head) {
       const bin = await openFile(large, binName(u));
@@ -867,8 +1045,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       const fits = LoadLogic.fits(head.bytes, hidden, budget());
       if (fits && !legacyTooBig && (head.hidden === null || setEq(head.hidden, hidden))) {
         const cached = await readCacheOf(u, hidden, () => guard());
-        if (cached && cached.counts.size > 0) {
-          show({
+        if (cached && cached.counts.size > 0)
+          return {
             url: u,
             items: cached.items,
             epg: cached.epg,
@@ -876,34 +1054,39 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
             counts: cached.counts,
             bytes: cached.bytes,
             hidden,
-          });
-          return 'ok';
-        }
+          };
       }
     }
     const gz = allowGz ? await openFile(large, gzName(u)) : null;
-    if (!gz) return 'none';
+    if (!gz) return null;
+    set({
+      phase: 'Titel werden eingelesen …',
+      bytesRead: 0,
+      totalBytes: gz.length * CHUNK,
+      done: false,
+    });
+    const p = await parseGz(gz, hidden);
+    if (p.counts.size === 0) return null;
+    const l: Loaded = {
+      url: u,
+      items: p.items,
+      epg: head && head.epg.length > 0 ? head.epg : epgFor(u, p.epgUrls),
+      order: head?.order ?? new Map(),
+      counts: p.counts,
+      bytes: p.bytes,
+      hidden,
+    };
+    set({ phase: 'Playlist wird gespeichert …', done: true });
+    await writeCacheOf(u, l);
+    await saveParsed(large, u, p.catchup);
+    return l;
+  }
+
+  /** The stored active list on screen ([localList]); a failed parse shows its error. */
+  async function fromLocal(u: string, hidden: Set<string>, allowGz: boolean): Promise<Local> {
     try {
-      set({
-        phase: 'Titel werden eingelesen …',
-        bytesRead: 0,
-        totalBytes: gz.length * CHUNK,
-        done: false,
-      });
-      const p = await parseGz(gz, hidden);
-      if (p.counts.size === 0) return 'none';
-      const l: Loaded = {
-        url: u,
-        items: p.items,
-        epg: head && head.epg.length > 0 ? head.epg : epgFor(u, p.epgUrls),
-        order: head?.order ?? new Map(),
-        counts: p.counts,
-        bytes: p.bytes,
-        hidden,
-      };
-      set({ phase: 'Playlist wird gespeichert …', done: true });
-      await writeCacheOf(u, l);
-      await saveParsed(large, u, p.catchup);
+      const l = await localList(u, hidden, allowGz);
+      if (l === null) return 'none';
       show(l);
       return 'ok';
     } catch (e) {
@@ -939,11 +1122,14 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await writePending(LoadLogic.started(prev, u, o.resumed ?? false));
     }
     // shortcut: `askNext`/forceAsk is remembered but nothing asks yet; the language question comes with T-024.
-    const hidden = hiddenLangs();
+    const hidden = hiddenFor(u);
+    parsing = u;
     let usedCache = false;
     try {
       if (loaded === null)
         usedCache = (await fromLocal(u, hidden, o.skipNetworkWhenCached ?? false)) === 'ok';
+      // Further shown playlists straight from their cache (fast start)
+      if (usedCache) await loadExtras(false).catch(rethrowAbort);
       if (usedCache && o.skipNetworkWhenCached) {
         if (save) await finishSave(u);
         return true;
@@ -982,6 +1168,8 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       if (before !== sig(l.items) || !usedCache || !loaded || !setEq(hidden, loaded.hidden))
         show(l);
       else loaded = { ...l, items: loaded.items };
+      // Renew the further shown playlists from the server as well
+      await loadExtras(true);
       if (save) await finishSave(u);
       askNext = false;
       set({ refreshError: null });
@@ -1010,6 +1198,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       return await loadInner(url, o);
     } finally {
       busy = false;
+      parsing = null;
       set({ loading: false });
     }
   }
@@ -1032,6 +1221,26 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
     get askNext(): boolean {
       return askNext;
     },
+    /** All shown playlists merged ("Also show"); "All" shows `merged.visible()`. */
+    get merged(): Merged {
+      return merged;
+    },
+    /** Names of the shown playlists: 0 = active, then the others in list order. */
+    get sourceNames(): readonly string[] {
+      return sourceNames;
+    },
+    /** Category order of all shown playlists (main first). */
+    get catOrder(): ReadonlyMap<string, number> {
+      return catOrder;
+    },
+    /** TV guide addresses of all shown playlists. */
+    get epgUrls(): readonly string[] {
+      return epgUrls;
+    },
+    /** Notice when a further playlist could not be loaded (a German key, may end in a name). */
+    get extraError(): string | null {
+      return extraError;
+    },
 
     /** Called on every change of [state] or [loaded]; returns the unsubscribe. */
     subscribe(f: () => void): () => void {
@@ -1050,6 +1259,84 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await persist();
     },
 
+    isShown,
+
+    /** Position of playlist [i] among the shown ones (0 = active), -1 = not shown. */
+    shownIndex(i: number): number {
+      if (i < 0 || i >= lists.length) return -1;
+      if (i === active) return 0;
+      if (!isShown(i)) return -1;
+      return 1 + lists.filter((_, k) => k !== active && k < i && isShown(k)).length;
+    },
+
+    /** Shows a playlist additionally (or no longer); call [applyMulti] afterwards. */
+    async setShown(i: number, on: boolean): Promise<void> {
+      await init();
+      if (i < 0 || i >= lists.length || i === active) return;
+      const k = keyOf(lists[i]!.url);
+      if (on) multi.add(k);
+      else multi.delete(k);
+      await persist();
+    },
+
+    /** The "Also show" selection changed: loads missing playlists and merges again. False = busy. */
+    async applyMulti(): Promise<boolean> {
+      await init();
+      if (loaded === null) return true;
+      if (busy) return false;
+      busy = true;
+      cancelled = false;
+      try {
+        set({ loading: true, error: null });
+        await loadExtras(false);
+      } catch {
+        /* cancelled */
+      } finally {
+        busy = false;
+        set({ loading: false });
+      }
+      return true;
+    },
+
+    /** Content mode of a playlist (`PlaylistModeLogic`). */
+    mode: modeOf,
+
+    /** Saves the content mode; apply it with [reapplyLanguages], or [applyMode] if that is busy. */
+    setMode(url: string, mode: number): void {
+      modePrefs().edit().putInt(modeKey(url), PlaylistModeLogic.coerce(mode)).apply();
+      set({});
+    },
+
+    /** Rebuilds the shown list after a mode change (no new download); a running load picks it up itself. */
+    applyMode(): void {
+      if (!busy) rebuild();
+    },
+
+    /** The same movie from source [k] that "All" hides (for the source filter), otherwise null. */
+    twin(i: Item, k: number): Item | null {
+      return i.kind === 'MOVIE' ? (twins.get(`${k}|${movieKey(i)}`) ?? null) : null;
+    },
+
+    inSource(i: Item, k: number): boolean {
+      return merged.inSource(i, k);
+    },
+
+    /** Titles of one shown playlist (0 = active). */
+    // shortcut: without Android's `shownOf` (parental T-056, dead links, ignored groups); add it with the store's shown filter.
+    bySource(k: number): Item[] {
+      return merged.items.filter((i) => merged.inSource(i, k));
+    },
+
+    /** Episodes of a lazy series, with the active playlist's User-Agent (`lazy-series.ts`). */
+    episodeList(a: Acct, seriesId: string): Promise<Episode[] | null> {
+      const u = lists[active]?.url;
+      const ua = u === undefined ? BROWSER_UA : uaFor(d.prefs, u, d.appVersion);
+      return createXtreamApi({ stream: d.stream, ua, timeoutMs: READ_TIMEOUT_MS }).episodeList(
+        a,
+        seriesId,
+      );
+    },
+
     async rename(i: number, name: string): Promise<void> {
       await init();
       if (i < 0 || i >= lists.length || name.trim() === '') return;
@@ -1057,7 +1344,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await persist();
     },
 
-    /** Removes a playlist, its stored files and backup servers (refresh plans and "Also show" follow with T-023 to T-025). */
+    /** Removes a playlist, its stored files, backup servers and "Also show" entry (refresh plans follow with T-025). */
     async remove(i: number): Promise<void> {
       await init();
       if (i < 0 || i >= lists.length) return;
@@ -1065,14 +1352,14 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await deleteFiles(u);
       prefs().edit().remove(backupKey(u)).apply();
       if (adding === u) adding = null;
+      extras.delete(u);
+      multi.delete(keyOf(u));
       lists = lists.filter((_, k) => k !== i);
       active = Math.min(Math.max(active, 0), Math.max(lists.length - 1, 0));
       await persist();
       syncFailover();
-      if (lists.length === 0) {
-        loaded = null;
-        set({});
-      }
+      if (lists.length === 0) loaded = null;
+      rebuild();
     },
 
     pending,
@@ -1139,8 +1426,14 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         // Little memory free: release the old list first, so old and new are never in memory at once
         const h = heapOf();
         if (h && h.used > h.limit * 0.45) loaded = null;
-        const r = await fromLocal(u, hiddenLangs(), true);
-        if (r === 'none') {
+        parsing = u;
+        const r = await fromLocal(u, hiddenFor(u), true);
+        if (r === 'ok') {
+          // Parse the further playlists again with the new selection
+          extras.clear();
+          await loadExtras(false).catch(rethrowAbort);
+        } else if (r === 'none') {
+          parsing = null;
           busy = false;
           await load(u);
         } else if (r === 'failed') {
@@ -1151,7 +1444,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
             .putString('hidden', LangTagLogic.encode(back))
             .putBoolean('all', back.length === 0)
             .apply();
-          if (loaded === null) await fromLocal(u, hiddenLangs(), true);
+          if (loaded === null) await fromLocal(u, hiddenFor(u), true);
           set({ error: msg });
         }
         return true;
@@ -1159,6 +1452,7 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
         return true; // cancelled
       } finally {
         busy = false;
+        parsing = null;
         set({ loading: false });
       }
     },
@@ -1177,8 +1471,10 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       for (const l of lists) await deleteFiles(l.url);
       lists = [];
       loaded = null;
+      multi = new Set();
+      extras.clear();
       await persist();
-      set({});
+      rebuild();
     },
   };
 }

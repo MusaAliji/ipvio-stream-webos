@@ -21,6 +21,10 @@ Port quality choice, variant fallback on errors and dead stream tracking (`ipvio
 
 - `PlaybackPrefs` (`Playback.kt`, file `ipvio_playback`: `quality`, `fallback`, `probe`, `learned_cap`, `fails_4k`) belongs here; T-015 did not port it (maintainer, 2026-12-09).
 
+## Notes from T-023
+
+- The chosen source of a title (quality, language, playlist label) is `variantPref(store, profile)` (`src/data/variant-pref.ts`, Android `VariantPref`, `ipvio_variants`). Episodes of a series shown from two playlists carry the second one's copy as a variant labelled with its name (`MultiLogic.mergeEpisodes`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`LiveQuality.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/LiveQuality.kt)

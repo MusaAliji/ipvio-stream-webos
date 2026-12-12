@@ -32,6 +32,10 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 
 - Port `BackupFields`, "+ Backup-Server" and `HostHealthLine` (`AddPlaylistScreen.kt`) for Xtream logins: `store.setBackups(url, list)` before the load (failover then applies while the playlist is added), `store.backups(url)` for a pending add, `backupsValid` with `HostFailoverLogic.normalize` and the error `BACKUP_INVALID`; the state line reads `health(normalize(addr))` from `src/data/host-failover.ts` and updates on `onHealth`.
 
+## Notes from T-023
+
+- The edit dialog (Android `PlaylistEditDialog`) saves "Also show" and the content mode through the store: `setShown(i, on)` then `applyMulti()`; `setMode(url, mode)` then `reapplyLanguages()`, and `applyMode()` if that returns false. Labels: `PlaylistModeLogic.labels`. `extraError` is the notice when a further playlist could not be loaded.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`AddPlaylistScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt)

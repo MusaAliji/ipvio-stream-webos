@@ -1,5 +1,7 @@
-import { createJsonListReader } from '../logic/json-list-reader';
+import { createJsonListReader, flat } from '../logic/json-list-reader';
+import { type Episode, epTitle } from '../logic/models';
 import { PlaylistError, PlaylistLogic } from '../logic/playlist-logic';
+import { toIntOrNull } from '../logic/resume-logic';
 import { type Acct, type Fields, type Series, XtreamLogic } from '../logic/xtream-logic';
 import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
 
@@ -8,8 +10,7 @@ import type { HttpRequest, HttpSink, HttpTransfer } from '../platform/http';
  * ([XtreamLogic]): Android `XtreamApi.kt` (1.4.8 `f4a0360`). Large answers (tens of thousands of
  * movies) are read entry by entry ([createJsonListReader]), never whole.
  *
- * Not here: the episodes of a series on opening (`episodeList`, `walkEpisodes`), which come with
- * the lazy series (T-023).
+ * The episodes of a lazy series come through [episodeList] when it is opened (`lazy-series.ts`).
  */
 
 export interface XtreamApiDeps {
@@ -292,10 +293,59 @@ export function createXtreamApi(d: XtreamApiDeps) {
     open.clear();
   }
 
+  /**
+   * The episodes of one series (get_series_info), sorted, the first of a repeated episode only;
+   * null = no usable answer. A lost connection is tried once more (Android `walkEpisodes`). The
+   * answer is one series, so it is parsed whole. "episodes" is an object (season → list) or a list.
+   */
+  async function episodeList(a: Acct, seriesId: string): Promise<Episode[] | null> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let o: unknown;
+      try {
+        o = JSON.parse(await text(XtreamLogic.api(a, 'get_series_info', `&series_id=${seriesId}`)));
+      } catch (e) {
+        if (e instanceof PlaylistError || isAbort(e) || attempt === 1) return null;
+        continue;
+      }
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) return null;
+      const seen = new Set<number>();
+      const out: Episode[] = [];
+      const add = (list: unknown, season: number | null) => {
+        if (!Array.isArray(list)) return;
+        for (const x of list as unknown[]) {
+          // Some providers nest one level deeper
+          if (Array.isArray(x)) add(x, season);
+          if (x === null || typeof x !== 'object' || Array.isArray(x)) continue;
+          const p = XtreamLogic.episodeParts(a, flat(x as Record<string, unknown>), season);
+          if (p === null || seen.has(p[0] * 65536 + p[1])) continue;
+          seen.add(p[0] * 65536 + p[1]);
+          out.push({
+            season: p[0],
+            num: p[1],
+            title: epTitle(p[1]),
+            url: p[2],
+            variants: [],
+            quality: null,
+          });
+        }
+      };
+      // shortcut: JSON.parse orders number-like season keys ascending, Android reads them in answer
+      // order; only an entry whose own season repeats another season's episode can differ.
+      const eps = (o as Record<string, unknown>).episodes;
+      if (Array.isArray(eps)) add(eps, null);
+      else if (eps !== null && typeof eps === 'object')
+        for (const k of Object.keys(eps))
+          add((eps as Record<string, unknown>)[k], toIntOrNull(k.trim()));
+      return out.sort((x, y) => x.season - y.season || x.num - y.num);
+    }
+    return null;
+  }
+
   return {
     verify,
     write,
     cancel,
+    episodeList,
     /** The body of a GET as text (HTTP errors as [PlaylistError]). */
     text,
     /** Names of the live categories (a small request), to check a get.php list; empty on error. */

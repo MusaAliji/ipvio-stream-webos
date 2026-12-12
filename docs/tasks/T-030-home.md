@@ -22,6 +22,10 @@ Port Home: rotating billboard, home block builder, rows (Continue watching, Top 
 - "Continue watching" row: `watchStore(store, profile).entries()` (`src/data/watch.ts`), read when Home opens; play with `startMs: e.pos` (Android `onResume`), after T-032 through `WatchStore.target`. The menu key on a card calls `remove(itemId)`. Movie cards start at 0 (Android `onVod`).
 - "Recently added": `RecentSortLogic.newestFirst` (`src/logic/recent-sort-logic.ts`) is ported with its test.
 
+## Notes from T-023
+
+- Home shows `store.merged.visible()`; Android `HomeScreen` filters by the area's playlist with `AreaSource.filter` (`src/logic/area-source.ts`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`HomeScreen.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/HomeScreen.kt)

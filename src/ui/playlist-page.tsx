@@ -2,10 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import appinfo from '../../public/appinfo.json';
 import { createM3uParser } from '../data/m3u-parser';
 import { health, onHealth, withFailover } from '../data/host-failover';
+import { createLazySeries } from '../data/lazy-series';
 import { createPlaylistStore, keyOf, type Loaded } from '../data/playlist-store';
 import { secrets } from '../data/secrets';
 import { providerStream } from '../data/tls-fallback';
 import { LinePump } from '../logic/line-pump';
+import { PlaylistLogic } from '../logic/playlist-logic';
+import { PlaylistModeLogic } from '../logic/playlist-mode-logic';
 import { XtreamLogic } from '../logic/xtream-logic';
 import { item, type Item, type Kind } from '../logic/models';
 import { indexedDbLargeStore } from '../platform/indexed-db';
@@ -20,7 +23,10 @@ import { localStorageStore } from '../platform/storage';
  * Yellow: 100,000 entries as M3U text through the line pump, the parser and gzip; Blue: download
  * and parse the list at `localStorage['dev_m3u_url']` (set it through `ares-inspect`) with the
  * store; 2: save the backup servers at `localStorage['dev_backups']` (comma-separated) for that
- * address (T-022; the servers' state and "Backup server used" show below); 0: delete both caches.
+ * address (T-022; the servers' state and "Backup server used" show below); 3: "Also show" (T-023):
+ * add `dev_m3u_url2` and `dev_m3u_url` as saved playlists (the first is active) and show the
+ * second as well; 4: next content mode of the second; 5: open the first lazy series of the shown
+ * list; 0: delete both caches.
  * English developer text, not UI strings (CLAUDE.md section 4).
  */
 
@@ -123,6 +129,24 @@ export function PlaylistPage() {
       const s = store.state;
       setProgress(s.loading ? `${s.phase} ${mb(s.bytesRead)} MB` : '');
     });
+    const lazy = createLazySeries({ episodeList: store.episodeList });
+    const norm = (u: string) => PlaylistLogic.normalizeUrl(u) ?? u;
+    const summary = () => {
+      const m = store.merged;
+      const kinds = store.sourceNames.map((n, k) => {
+        const c = { LIVE: 0, MOVIE: 0, SERIES: 0 };
+        for (const i of store.bySource(k)) c[i.kind]++;
+        return `${n}: ${c.LIVE} live, ${c.MOVIE} movies, ${c.SERIES} series`;
+      });
+      const both = m.visible().find((i) => m.seriesSrc.has(i.id));
+      const variants = both ? both.episodes.filter((e) => e.variants.length > 1).length : 0;
+      return (
+        `${m.items.length} titles, ${m.visible().length} in All, ${m.shadow.size} duplicate movies hidden, ` +
+        `${m.seriesSrc.size} series from both (${both ? `"${both.title}": ${variants} of ${both.episodes.length} episodes with 2+ sources` : 'none'}); ` +
+        kinds.join('; ') +
+        (store.extraError ? `; notice: ${store.extraError}` : '')
+      );
+    };
     let hideTr = false;
     // The last list read stays in memory, so its size shows in a heap snapshot (DevTools `Runtime.getHeapUsage`).
     let kept: unknown = null;
@@ -239,6 +263,44 @@ export function PlaylistPage() {
           showServers();
           return `saved: ${store.backups(url).join(', ') || 'none'}`;
         });
+      else if (digitOf(e.keyCode) === 3)
+        run('Also show', async () => {
+          const a = localStorage.getItem('dev_m3u_url');
+          const b = localStorage.getItem('dev_m3u_url2');
+          if (!a || !b) return "needs localStorage['dev_m3u_url'] and ['dev_m3u_url2']";
+          kept = null;
+          const t0 = performance.now();
+          for (const u of [b, a])
+            if (!(await store.load(u, { save: true, skipNetworkWhenCached: true })))
+              return `${u}: ${store.state.error}`;
+          await store.setShown(
+            store.lists.findIndex((l) => l.url === norm(b)),
+            true,
+          );
+          await store.applyMulti();
+          kept = store.merged;
+          return `${Math.round(performance.now() - t0)} ms; ${summary()}`;
+        });
+      else if (digitOf(e.keyCode) === 4)
+        run('Content mode', async () => {
+          const b = localStorage.getItem('dev_m3u_url2');
+          if (!b) return "no localStorage['dev_m3u_url2']";
+          const m = (store.mode(b) + 1) % 3;
+          store.setMode(b, m);
+          if (!(await store.reapplyLanguages())) store.applyMode();
+          return `${PlaylistModeLogic.labels[m]}; ${summary()}`;
+        });
+      else if (digitOf(e.keyCode) === 5)
+        run('Open a lazy series', async () => {
+          const s = store.merged.visible().find((i) => lazy.isStub(i));
+          if (!s) return 'no lazy series in the shown list';
+          const t0 = performance.now();
+          const full = await lazy.load(s);
+          const ms = Math.round(performance.now() - t0);
+          if (!full) return `"${s.title}": no answer from the provider`;
+          const seasons = new Set(full.episodes.map((x) => x.season)).size;
+          return `"${s.title}": ${seasons} seasons, ${full.episodes.length} episodes in ${ms} ms, kept: ${lazy.loaded(s)}`;
+        });
       else if (digitOf(e.keyCode) === 0)
         run('Delete cache', async () => {
           const large = indexedDbLargeStore();
@@ -265,12 +327,13 @@ export function PlaylistPage() {
   return (
     <div style={{ padding: '96px', fontSize: '32px', lineHeight: 1.5 }}>
       <h1 style={{ margin: '0 0 24px' }}>
-        Playlist store, M3U parser, backup servers (T-019 to T-022)
+        Playlist store, M3U parser, backup servers, Also show (T-019 to T-023)
       </h1>
       <div style={{ opacity: 0.7 }}>
         Red: build and store 100k · Green: read cache · 1: hide tr while reading · Yellow: line
         pump, parser and gzip · Blue: download and parse dev_m3u_url · 2: backup servers from
-        dev_backups · 0: delete
+        dev_backups · 3: also show dev_m3u_url2 · 4: its content mode · 5: open a lazy series · 0:
+        delete
       </div>
       <div id="servers">{servers}</div>
       <div id="progress">{progress}</div>

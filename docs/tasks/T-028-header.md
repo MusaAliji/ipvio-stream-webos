@@ -13,6 +13,10 @@ Port the header: search pill, bell, clock, playlist switch, profile button.
 - [ ] Matches Android screenshots.
 - [ ] Clock follows the TV time and 12/24 h setting.
 
+## Notes from T-023
+
+- The playlist choice per area is `createAreaSource(store)` (`src/logic/area-source.ts`, Android `AreaSource` and `LiveSource`, tab 3 = Live TV); names from `store.sourceNames`, only with more than one shown playlist.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`Header.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/Header.kt)

@@ -1,6 +1,16 @@
 # Work state
 
-- **Current task:** T-022 Xtream backup servers (#22), branch `feat/T-022-host-failover`, PR #110 into `dev`.
+- **Current task:** T-023 Several playlists at once, playlist modes, lazy series (#23), branch `feat/T-023-multi-playlist`, committed, not pushed (no PR yet).
+- **Decisions (maintainer, 2026-12-12):** plan approved as proposed; storage keys as on Android (`multi` in `ipvio`, `ipvio_plmode` `m_<hash>` not per profile, `ipvio_variants` per profile); screens and callers go to their tasks (notes in T-024, T-028, T-030 to T-033, T-037, T-039, T-046, T-054, T-062, T-063); the agent may install on the 55UR80.
+- **Done:** `src/logic/multi-logic.ts`, `playlist-mode-logic.ts`, `area-source.ts`, `movieKey` (+ tests); `src/data/lazy-series.ts`, `variant-pref.ts`, `xtream-api.ts` `episodeList` (+ tests); store: "Also show", further playlists, `rebuild`, content modes, `episodeList` (+ 8 tests); dev page `#playlist` keys 3–5. Docs: task file, CHANGELOG, ARCHITECTURE, notes in later tasks.
+- **Test results:** PC: typecheck, lint, Vitest (68 files, 637 tests), `npm run package` pass. 55UR80: steps 1–4 pass with a synthetic server (two 25,500-entry lists merge to 50,750 titles, 7,500 duplicates hidden, 250 series with variants; lazy series 3 seasons in about 1 s; 26.1 MB heap with three lists); run before the review fixes. Emulator: **not run**.
+- **Review (two-axis, this session):** fixed: nested episode lists in `episodeList`, a `PlaylistModeLogic` test, `bySource` `shortcut:` (no `shownOf` yet). Open for the maintainer: the budget also counts further playlists while the active one is parsed (wider than the approved "further list" deviation); other deviations listed in the task file.
+- **TV state:** `dev_m3u_url` restored; test playlists, caches, `ipvio_plmode`, `dev_m3u_url2` removed; `xt_host_health` also lists the PC test server. The installed build is the one before the review fixes.
+- **Next step:** maintainer decides on the budget scope; push and open the PR into `dev`.
+
+## Previous task
+
+- **T-022 Xtream backup servers (#22), branch `feat/T-022-host-failover`, merged into `dev` (PR #110).**
 - **Decisions (maintainer, 2026-12-12):** streams fail over per stream load (PARITY row "Backup servers during playback"); "visible in Diagnostics" = report hook + dev page `#playlist`; fields and state line to T-024/T-054, export/import to T-063; test seams: logic, `withFailover`, store, player.
 - **Done:** `src/logic/host-failover-logic.ts` (+ ported test), `src/data/host-failover.ts` (+ test), store `backups`/`setBackups`/`downServers`/`syncFailover` (`xt_backup_<hash>`, `xt_host_health` in `ipvio`), player `hosts` dep, `main.tsx` `withFailover(providerStream)`, dev page key 2. Docs: task file, CHANGELOG, PARITY (one row), ARCHITECTURE, notes in T-024, T-054, T-058, T-063.
 - **Test results:** PC: typecheck, lint, Vitest (63 files, 607 tests), `npm run package` pass. 55UR80: steps 1–4 pass; step 5 passes with mpegts.js and, after the native-error decision, with the native `<video>`; a dropping main server costs 120 s per request (no connect timeout). Emulator: **not run**.
@@ -10,7 +20,7 @@
 - **TV state:** the agent removed the `ipvio` entry in `localStorage` (reset of the server state) and overwrote `dev_m3u_url` / `dev_backups` (old values not kept); `dev_playback_streams` was empty and is removed again. The clean PR build is installed.
 - **Next step:** maintainer reviews PR #110.
 
-## Previous task
+## Task before T-022
 
 - **T-021 Xtream source (#21), branch `feat/T-021-xtream-source`, merged into `dev` (PR #109).**
 - **Decisions (maintainer, 2026-12-12):** movies and series that arrive while the channels load wait in memory as M3U lines (`shortcut:`); own streaming JSON reader; `ProviderInfo` and `ProviderLogic.sameName` to T-029, `episodeList` to T-023; device run with a synthetic Xtream server by the agent, a real account by the maintainer; progress counts the parsing of waiting parts (ends above the list size).

@@ -28,6 +28,10 @@ Run the HTTP server in the service on ports 8765–8775 with the 4-digit code, r
 
 - `PlaylistStore.exportLists`/`importLists` carry each playlist's `backups`; the store has `backups` and `setBackups` (T-022). Not ported yet: the two functions themselves.
 
+## Notes from T-023
+
+- Android `RemoteHub` loads a placeholder series before it answers (`LazySeries.full`/`load`): use `createLazySeries({ episodeList: store.episodeList })`.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`PhoneImport.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/PhoneImport.kt)

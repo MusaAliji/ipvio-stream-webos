@@ -132,3 +132,77 @@ describe('XtreamApi', () => {
     );
   });
 });
+
+describe('XtreamApi.episodeList', () => {
+  const list = (answers: Record<string, Answer | Answer[]>) => {
+    const p = provider(answers);
+    return { p, run: () => createXtreamApi({ stream: p.stream, ua: 'x' }).episodeList(ACCT, '44') };
+  };
+
+  it('reads episodes by season, sorted, the first of a repeated episode only', async () => {
+    const r = list({
+      get_series_info: {
+        body: JSON.stringify({
+          info: { name: 'Dark' },
+          episodes: {
+            '2': [{ id: 21, episode_num: 1, container_extension: 'mkv' }],
+            '1': [
+              { id: 12, episode_num: '2' },
+              { id: 11, episode_num: 1, season: 1 },
+              { id: 99, episode_num: 2 },
+              'junk',
+              { episode_num: 3 },
+            ],
+          },
+        }),
+      },
+    });
+    const eps = await r.run();
+    expect(eps?.map((e) => [e.season, e.num, e.url, e.title])).toEqual([
+      [1, 1, 'http://srv.tld/series/u/p/11.mp4', 'Episode 1'],
+      [1, 2, 'http://srv.tld/series/u/p/12.mp4', 'Episode 2'],
+      [2, 1, 'http://srv.tld/series/u/p/21.mkv', 'Episode 1'],
+    ]);
+    expect(r.p.calls).toEqual(['get_series_info']);
+  });
+
+  it('reads a plain list (season from the entry, else 1)', async () => {
+    const r = list({
+      get_series_info: {
+        body: '{"episodes": [{"id": 5, "episode_num": 1, "season": 3}, {"id": 6, "episode_num": 2}]}',
+      },
+    });
+    expect((await r.run())?.map((e) => [e.season, e.num])).toEqual([
+      [1, 2],
+      [3, 1],
+    ]);
+  });
+
+  it('reads episodes nested one level deeper', async () => {
+    const r = list({
+      get_series_info: {
+        body: '{"episodes": {"2": [[{"id": 5, "episode_num": 1}], {"id": 6, "episode_num": 2}]}}',
+      },
+    });
+    expect((await r.run())?.map((e) => [e.season, e.num])).toEqual([
+      [2, 1],
+      [2, 2],
+    ]);
+  });
+
+  it('tries a lost connection once more, but not an HTTP error or a refused answer', async () => {
+    const lost = list({
+      get_series_info: [{ error: new Error('connection reset') }, { body: '{"episodes": []}' }],
+    });
+    expect(await lost.run()).toEqual([]);
+    expect(lost.p.calls).toHaveLength(2);
+    const http = list({ get_series_info: { status: 500 } });
+    expect(await http.run()).toBeNull();
+    expect(http.p.calls).toHaveLength(1);
+    const html = list({ get_series_info: { body: '[1]' } });
+    expect(await html.run()).toBeNull();
+    const twice = list({ get_series_info: { error: new Error('connection reset') } });
+    expect(await twice.run()).toBeNull();
+    expect(twice.p.calls).toHaveLength(2);
+  });
+});

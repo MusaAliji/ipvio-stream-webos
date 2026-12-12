@@ -13,6 +13,10 @@ Port `stalker://` internal addresses, `create_link` resolution at play time, mov
 - [ ] Live, movie and episode playback works.
 - [ ] Ported tests pass.
 
+## Notes from T-023
+
+- `LazySeries.isStub` and `MultiLogic.merge` know only Xtream placeholders; add `StalkerLogic.isLazy`/`lazyUrls` there (Android `LazySeries.load` reads Stalker seasons through `StalkerApi.episodeList`).
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`StalkerLink.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/StalkerLink.kt)

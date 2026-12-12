@@ -1,6 +1,6 @@
 # T-019 Playlist store and cache
 
-**Status:** in review (branch `feat/T-019-playlist-store`)  
+**Status:** in review (branch `feat/T-019-playlist-store`, PR #107)  
 **Issue:** #19  
 **Milestone:** M2 Sources
 

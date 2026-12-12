@@ -1,6 +1,6 @@
 # Work state
 
-- **Current task:** T-019 Playlist store and cache (#19), branch `feat/T-019-playlist-store` (no PR yet).
+- **Current task:** T-019 Playlist store and cache (#19), branch `feat/T-019-playlist-store`, PR #107 into `dev`.
 - **Decisions (maintainer, 2026-12-12):** Models.kt types, LangTagLogic and TitleText ported here, the parser tests and the full download → parse timing move to T-020; the cache keeps Android's v6 bytes in IndexedDB chunks; the list is parsed while it downloads, no Range resume (PARITY row); the gzipped whole list only where `CompressionStream` exists (PARITY row, webOS 4 to 6 without it).
 - **Done:** `src/logic/` `models.ts`, `playlist-cache-io.ts`, `load-logic.ts` (+ `LoadFun`), `playlist-count-logic.ts`, `line-pump.ts`, `lang-tag-logic.ts`, `title-text.ts`, `parental-logic.ts` (`isAdult`), `playlist-logic.ts` (`PlaylistError`, `httpError`), all with tests; `src/platform/memory.ts`; `src/data/chunk-file.ts`, `src/data/playlist-store.ts` (+ 14 tests, stand-in line parser); dev page `#playlist` (`src/ui/playlist-page.tsx`, `main.tsx`). Docs: task file, CHANGELOG, PARITY (two rows), ARCHITECTURE (playlist store in section 6), notes in T-020, T-021, T-024, T-025.
 - **Review (two-axis, this session):** fixed: gzip copy charset, gzip committed before the cache, cancel during the cache read rejected `load`, no heap guard on the cache read, whole cache built in memory before writing, int range in `PlaylistCountLogic.decode`; chunk layer split into `chunk-file.ts`. Not changed: details in the task file.
@@ -10,7 +10,7 @@
 - **Open problems:**
   - The real download → parse budget needs T-020's parser.
   - `LoadLogic.FACTOR` (0.65) is Android's; the JS heap per list byte is unknown until T-020.
-- **Next step:** maintainer decides the two open problems; push and open the PR into `dev`.
+- **Next step:** maintainer reviews PR #107.
 
 ## Previous task
 

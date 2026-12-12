@@ -21,6 +21,7 @@ Port the Xtream client: `get.php` with fallback to `player_api.php`, live / movi
 - `ProviderInfo.kt` (fetching, needs `Meta`) and `ProviderLogic.sameName` (needs `MatchLogic`) move to T-029; `XtreamApi.episodeList`/`walkEpisodes` (only used by `LazySeries`) to T-023.
 - Device run with a synthetic Xtream server on the LAN, run by the agent; the maintainer runs a real account from the device steps.
 - Progress: a waiting part's bytes are taken back only after the part is parsed (Android: before it is copied), so the number keeps growing while the TV parses it; it ends above the list size (no total is shown for an API list).
+- Both differences are rows in `docs/PARITY.md` (approved 2026-12-12).
 
 ## Done
 

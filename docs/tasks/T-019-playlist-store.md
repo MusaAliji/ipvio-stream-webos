@@ -86,8 +86,15 @@ High: memory on TVs.
 
 ## Test results
 
-- PC: typecheck, lint, Vitest (52 files, 490 tests), `npm run package` pass.
-- 55UR80: **not run** (the agent installs on the TV only when the maintainer asks). The 100,000-entry time and memory budget is still to be measured with the steps below; the full download → parse budget follows in T-020.
+- PC: typecheck, lint, Vitest (52 files, 491 tests), `npm run package` pass.
+- 55UR80 (webOS 25, Chrome 120 engine, 2026-12-12), installed with `npm run deploy` on the maintainer's request, driven by the agent through `ares-inspect` (keys through the DevTools protocol, the page log read back). Device steps 1–7 pass. Budget for 100,000 synthetic entries (40 % live, 45 % movies, 15 % series with 8 episodes; cache 26 MiB):
+  - Cache write: 8.0–9.0 s. Cache read: 6.4–7.6 s with the app warm, 8.9 s right after a cold start; with one of five languages hidden (80,000 entries) 7.1–7.2 s.
+  - Memory of the entries read: 38 MB of JS heap for 100,000, 29 MB for 80,000 (`Runtime.getHeapUsage` after a forced GC; the empty page uses 1.3 MB). The heap limit is 364 MB, so `LoadLogic.budget` is 224 MB of list.
+  - The cache survives closing and relaunching the app (`ares-launch --close`).
+  - Line pump and gzip: 15.1 MB of M3U text, 200,001 lines in 1.7 s; gzip available (`CompressionStream`).
+- Found on the TV and fixed: the first build wrote in 51 s and read in 25 s. `TextEncoder.encode` costs about 80 µs and `TextDecoder.decode` about 38 µs per call on this TV, so the cache now codes UTF-8 itself (test against both added). The legacy build's core-js replaces `Array.prototype.push` on every Chrome (its V8 length check fails) with a version that reads the length descriptor on every call; the cache reader now grows its lists by index. Garbage collection is still about 60 % of the read time.
+- Found on the TV, open: `performance.memory.usedJSHeapSize` stays at exactly 10,000,000 bytes whatever the app holds (the limit, 364 MB, is real), so the heap guard (stop at 85 %) never fires on webOS 25. A list too big for memory would crash instead of stopping with "too big". Needs a decision (see WORK_STATE).
+- Not checked: a real provider list (T-020), a real remote. Emulator: **not run**.
 - Emulator: **not run**.
 
 ## Device test steps (55UR80)

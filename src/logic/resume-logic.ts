@@ -13,7 +13,7 @@ export interface EpPos {
 const TWO_32 = 4294967296;
 
 /** Kotlin `String.toIntOrNull()`: optional sign, digits, within Int. */
-function toIntOrNull(s: string): number | null {
+export function toIntOrNull(s: string): number | null {
   if (!/^[+-]?\d+$/.test(s)) return null;
   const n = Number(s);
   return n >= -2147483648 && n <= 2147483647 ? n : null;

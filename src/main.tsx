@@ -1,10 +1,15 @@
 // First: undoes core-js's slow `push` before any other module runs.
 import './platform/native-push';
 import { render } from 'preact';
+import appinfo from '../public/appinfo.json';
 import { App } from './app/App';
 import { readGeneral } from './data/general';
-import { initTls } from './data/tls-fallback';
+import { createM3uParser } from './data/m3u-parser';
+import { createPlaylistStore } from './data/playlist-store';
+import { secrets } from './data/secrets';
+import { initTls, providerStream } from './data/tls-fallback';
 import { indexForSetting, isRtl, setLanguage } from './i18n';
+import { indexedDbLargeStore } from './platform/indexed-db';
 import { exitApp } from './platform/lifecycle';
 import { localStorageStore } from './platform/storage';
 import { initBack } from './ui/back';
@@ -62,6 +67,16 @@ else if (root && location.hash === '#components') {
   };
   setLanguage(lang).then(show, show);
 } else if (root) {
+  // The app's playlist store (Android `PlaylistStore`); loading at start and the add screen come with T-024/T-025.
+  const playlists = createPlaylistStore({
+    prefs: store,
+    large: indexedDbLargeStore(),
+    secrets,
+    parser: createM3uParser,
+    stream: providerStream,
+    appVersion: appinfo.version,
+    profile,
+  });
   // Back reaches the app because appinfo.json sets disableBackHistoryAPI; with no handler Back quits, like Android.
   initBack(exitApp);
   const start = () => {
@@ -72,6 +87,7 @@ else if (root && location.hash === '#components') {
         aspect={general.aspect}
         store={store}
         profile={profile}
+        playlists={playlists}
       />,
       root,
     );

@@ -77,11 +77,14 @@ export function PlayerScreen({
   defaultAspect,
   store,
   profile,
+  listed,
 }: {
   req: PlayReq;
   defaultAspect: number;
   store: KeyValueStore;
   profile: number;
+  /** The item is in the loaded playlist (Android `seriesItem != null`). */
+  listed: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<Player | null>(null);
@@ -106,12 +109,11 @@ export function PlayerScreen({
     const e = p?.current();
     if (!e) return;
     const dur = e.duration();
-    // shortcut: no playlist store yet, so no item is "listed" (Android `seriesItem`); T-019 passes it.
     saveProgress(
       store,
       profile,
       req,
-      false,
+      listed,
       e.position() * 1000,
       isFinite(dur) && dur > 0 ? dur * 1000 : 0,
     );

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { type Episode, pickVariant } from './models';
 import { DeadLinkLogic, QualityLogic, SegLogic, StallLogic, TrackLogic } from './playback-logic';
 
 // Port of Android `PlaybackLogicTest.kt` and `SegLogicTest` (1.4.8 `f4a0360`).
-// `pickVariantBeachtetGeraet` waits for the port of `Models.kt` (`pickVariant`).
 
 describe('QualityLogic', () => {
   it('device limit (geraeteGrenze)', () => {
@@ -23,6 +23,30 @@ describe('QualityLogic', () => {
     expect(QualityLogic.order(qs, 3)).toEqual([1, 2, 3, 0]); // FHD device: 4K last
     expect(QualityLogic.order(qs, 2)).toEqual([2, 3, 1, 0]);
     expect(QualityLogic.order(['4K'], 2)).toEqual([0]); // only 4K: play anyway
+  });
+
+  it('pickVariant respects the device (pickVariantBeachtetGeraet)', () => {
+    const ep: Episode = {
+      season: 1,
+      num: 1,
+      title: 'Episode 1',
+      url: 'u4',
+      variants: [
+        { url: 'u4', label: '4K', quality: '4K', lang: 'DE' },
+        { url: 'uf', label: 'FHD', quality: 'FHD', lang: 'DE' },
+      ],
+      quality: '4K',
+    };
+    expect(pickVariant(ep, null, null, null).url).toBe('u4'); // without a limit as before: best
+    expect(pickVariant(ep, null, null, null, 3).url).toBe('uf'); // Full HD device
+    expect(pickVariant(ep, '4K', null, null, 3).url).toBe('u4'); // a fixed choice takes precedence
+    // one source: the episode's own address and quality
+    expect(pickVariant({ ...ep, variants: [] }, null, null, null)).toEqual({
+      url: 'u4',
+      label: '',
+      quality: '4K',
+      lang: null,
+    });
   });
 
   it('fallback (ausweichen)', () => {

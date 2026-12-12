@@ -20,6 +20,7 @@ Port the M3U parser (attributes, `catchup` attributes, group patterns, language 
 - Device run with a synthetic 100,000-entry list served from the PC on the LAN; the agent may install on the 55UR80.
 - Test seams: the parser's public functions (`parseM3u`, `createM3uParser`, `createM3uScanner`), the pure logic modules, the store with the real parser and a fake stream.
 - `LoadLogic.FACTOR` is 2.3 on webOS, the worst value measured (Android 0.65); PARITY row "Playlist size limit".
+- Series ids (protected area "item id computation"): the series key follows Android's ICU regex classes (`\s` and `\b` Unicode-aware, as on an Android TV), not the JDK's ASCII ones the Android unit tests run on; `javaHashCode` unchanged. Approved after the review.
 
 ## Done
 

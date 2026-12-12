@@ -226,7 +226,7 @@ describe('playlist store', () => {
     expect(await store.load(URL_A, { save: true })).toBe(false);
     expect(store.state.error).toBe(MSG_TOO_BIG);
     expect(store.askNext).toBe(true);
-    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 0.65));
+    expect(store.budget()).toBe(Math.trunc((1_000_000_000 * 0.4) / 2.3));
   });
 
   it('stops on the shown bytes when the heap reading is frozen (webOS 25)', async () => {

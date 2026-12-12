@@ -20,8 +20,8 @@ describe('LoadLogic', () => {
     expect(LoadLogic.preselect(counts, bytes, 'de', 100)).toEqual(new Set(['de', '?']));
     expect(LoadLogic.preselect(counts, bytes, 'de', 42)).toEqual(new Set(['de'])); // too big with "no tag"
     expect(LoadLogic.preselect(counts, bytes, 'fr', 35)).toEqual(new Set(['tr'])); // app language missing: largest that fits
-    // 40 % of memory, converted to bytes of the list
-    expect(LoadLogic.budget(400 * 1024 * 1024)).toBe(Math.trunc((400 * 1024 * 1024 * 0.4) / 0.65));
+    // 40 % of memory, converted to bytes of the list (webOS: 2.3 bytes of JS heap per list byte, Android 0.65)
+    expect(LoadLogic.budget(400 * 1024 * 1024)).toBe(Math.trunc((400 * 1024 * 1024 * 0.4) / 2.3));
   });
 
   it('remembered load job', () => {

@@ -8,11 +8,8 @@ import { useBack } from '../ui/back';
 import { ToastHost, showToast } from '../ui/overlays';
 import { PlayerScreen } from '../ui/player-screen';
 import { TlsConsentDialog } from '../ui/tls-consent-dialog';
-import {
-  AddPlaylistScreen,
-  PlaylistLoadingOverlay,
-  useStoreUpdates,
-} from '../ui/add-playlist-screen';
+import { AddPlaylistScreen, PlaylistLoadingOverlay } from '../ui/add-playlist-screen';
+import { useStoreUpdates } from '../ui/use-store';
 import { AddFlowLogic } from '../logic/add-flow-logic';
 import { Placeholder } from './placeholder';
 
@@ -42,6 +39,8 @@ export function App({ confirmExit, aspect, store, profile, playlists, adding }: 
   // shortcut: start tab Home until the settings exist (T-052, `resolveStartTab`).
   const [nav, setNav] = useState(() => startNav(TAB_HOME, adding));
   const lastBack = useRef(0);
+  // shortcut: the shell re-renders on every store change, load progress included; subscribe to only the
+  // fields it reads once Home (T-030) is costly to render.
   useStoreUpdates(playlists);
   // shortcut: no Boomer mode and no loaded list until T-059 and T-025 (the store loads the saved
   // playlist at start).

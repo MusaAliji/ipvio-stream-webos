@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
-import { langCode, tr } from '../i18n';
-import { health, onHealth } from '../data/host-failover';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { tr } from '../i18n';
 import { setNativeUa } from '../data/playlist-ua';
 import type { PlaylistStore } from '../data/playlist-store';
-import { HostFailoverLogic } from '../logic/host-failover-logic';
 import { LoadFun, LoadLogic } from '../logic/load-logic';
 import { PlaylistLogic } from '../logic/playlist-logic';
 import type { KeyValueStore } from '../platform/storage';
@@ -12,9 +10,16 @@ import { BrandMark } from './brand';
 import { lerp, opaque } from './color';
 import { Field, FocusButton, Stack, argb } from './components';
 import { FocusContext, setFocus, useFocusable } from './focus';
-import { AppIcon } from './icons';
+import {
+  BACKUP_HINT,
+  BACKUP_INVALID,
+  BackupFields,
+  backupList,
+  backupsValid,
+} from './backup-fields';
 import { LoadingOverlay } from './loading-overlay';
 import { Look } from './look';
+import { useStoreUpdates } from './use-store';
 import './add-playlist-screen.css';
 
 /**
@@ -27,87 +32,14 @@ import './add-playlist-screen.css';
  * "Choose languages" (the language question). "Paste from clipboard" is not ported (PARITY).
  */
 
-/** Explanation under the backup fields (Add playlist and the edit window). */
-export const BACKUP_HINT =
-  'Fällt der Server aus, wechselt die App von selbst zu einem Backup-Server. Anbieter nennen sie oft als weitere Server- oder DNS-Adressen; Benutzername und Passwort bleiben gleich.';
-export const BACKUP_INVALID =
-  'Backup-Server ungültig: Adresse wie http://server.tld:8080 eingeben.';
 const INCOMPLETE = 'Angaben unvollständig: Server, Benutzername und Passwort nötig.';
 const INTERRUPTED =
   'Das Laden wurde mehrmals unterbrochen. Deine Angaben sind gespeichert – drücke „Hinzufügen“, um es erneut zu versuchen.';
 
-/** Empty fields are allowed; filled ones must be a valid server address. */
-export const backupsValid = (b: readonly string[]): boolean =>
-  b.every((s) => s.trim() === '' || HostFailoverLogic.normalize(s) !== null);
-
-/** Editable backup servers, with at least one (empty) field. */
-export const backupList = (saved: readonly string[]): string[] =>
-  saved.length > 0 ? [...saved] : [''];
-
-/** A function that re-renders the component. */
-function useBump(): () => void {
-  const [, set] = useState(0);
-  return () => set((n) => n + 1);
-}
-
-/** Re-renders on every change of the playlist store. */
-export function useStoreUpdates(store: PlaylistStore): void {
-  const bump = useBump();
-  useEffect(() => store.subscribe(bump), [store]);
-}
-
-/** Android `HostHealthLine`: "Reachable" or "Not reachable since …"; nothing while never used. */
-export function HostHealthLine({ addr }: { addr: string }) {
-  const bump = useBump();
-  useEffect(() => onHealth(bump), []);
-  const base = HostFailoverLogic.normalize(addr);
-  const h = base === null ? null : health(base);
-  if (!h) return null;
-  const color = h.ok ? 'var(--c-accent2)' : 'var(--c-danger)';
-  // Android `DateFormat.SHORT` date and time; written out, Chromium 53 has no `dateStyle`
-  const at = new Date(h.at).toLocaleString(langCode(), {
-    year: '2-digit',
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return (
-    <div class="host-health" style={{ color }}>
-      <AppIcon icon={h.ok ? 'Check' : 'Close'} size={16} color={color} />
-      <span>{tr(h.ok ? 'Erreichbar' : `Nicht erreichbar seit ${at}`)}</span>
-    </div>
-  );
-}
-
-/** Android `BackupFields`: one field per backup server, each with its state line. */
-export function BackupFields({
-  list,
-  onChange,
-}: {
-  list: readonly string[];
-  onChange: (list: string[]) => void;
-}) {
-  return (
-    <>
-      {list.map((b, i) => (
-        <div key={i}>
-          <Field
-            value={b}
-            onChange={(v) => onChange(list.map((x, k) => (k === i ? v : x)))}
-            hint={`Backup-Server ${i + 1} (optional)`}
-          />
-          <HostHealthLine addr={b} />
-        </div>
-      ))}
-    </>
-  );
-}
-
 /** The loading screen fed by the store; Back twice cancels (Android `PlaylistLoadingOverlay`). */
 export function PlaylistLoadingOverlay({ store }: { store: PlaylistStore }) {
   useStoreUpdates(store);
-  // shortcut: load time counted from this screen's start (Android `loadStarted`), close enough for the quotes.
+  // shortcut: load time counted from this screen's start, not the load's (Android `loadStarted`); add it to the store with T-087's slow hint.
   const [started] = useState(Date.now);
   const [now, setNow] = useState(started);
   useEffect(() => {
@@ -159,6 +91,10 @@ export function AddPlaylistScreen({
   const [nativeUa, setNative] = useState(false);
   /** This screen's own message; the store's last error otherwise. */
   const [error, setError] = useState<string | null>(null);
+  /** The remembered entry is read (Android reads it before the first frame); until then no form to type into. */
+  const [ready, setReady] = useState(false);
+  /** "Add" is starting (backup servers saved before the load takes its lock): a second OK waits. */
+  const starting = useRef(false);
 
   const load = async (u: string, resumed = false) => {
     setError(null);
@@ -168,8 +104,11 @@ export function AddPlaylistScreen({
   // The last entered playlist that did not finish loading: prefill, and continue it if it was cut off
   useEffect(() => {
     let live = true;
-    void store.pending().then(async (p) => {
-      if (!live || !p) return;
+    const read = store.pending().catch(() => null);
+    void read.then(async (p) => {
+      if (!live) return;
+      setReady(true);
+      if (!p) return;
       const x = LoadLogic.xtreamParts(p.url);
       setXtream(x !== null);
       if (x) {
@@ -194,6 +133,7 @@ export function AddPlaylistScreen({
   useBack(cancel, canCancel);
 
   if (store.state.loading) return <PlaylistLoadingOverlay store={store} />;
+  if (!ready) return null;
   return (
     <Form
       {...{ xtream, url, host, user, pass, showPass, backups, nativeUa, canCancel }}
@@ -208,14 +148,19 @@ export function AddPlaylistScreen({
       toggleNativeUa={() => setNative((v) => !v)}
       onCancel={cancel}
       onAdd={() => {
-        if (store.state.loading) return;
+        if (store.state.loading || starting.current) return;
         const u = xtream ? PlaylistLogic.xtreamUrl(host, user, pass) : url;
         if (u === null) return setError(INCOMPLETE);
         if (xtream && !backupsValid(backups)) return setError(BACKUP_INVALID);
+        starting.current = true;
         void (async () => {
-          if (xtream) await store.setBackups(u, backups);
-          setNativeUa(prefs, u, nativeUa);
-          await load(u);
+          try {
+            if (xtream) await store.setBackups(u, backups);
+            setNativeUa(prefs, u, nativeUa);
+            await load(u);
+          } finally {
+            starting.current = false;
+          }
         })();
       }}
     />

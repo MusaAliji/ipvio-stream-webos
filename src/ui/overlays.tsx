@@ -158,7 +158,6 @@ export function DropdownPill({
   );
 }
 
-/** One entry of a card context menu: German key, icon, action. */
 /**
  * Android `SelectRow` (`SettingsHub.kt`): title left, current value right, OK opens the options.
  * [options] are German keys; [value] is shown as given (translate it when it is a key).
@@ -206,6 +205,7 @@ export function SelectRow({
   );
 }
 
+/** One entry of a card context menu: German key, icon, action. */
 export interface MenuAction {
   label: string;
   icon?: AIcon;

@@ -31,6 +31,12 @@ Port the add-playlist screen and flow (M3U URL, Xtream login, Stalker later), th
 - `App.tsx`: start on the add screen (`main.tsx` waits for `init` and `pending`), cancellable once playlists exist, reload after closing (`AddFlowLogic`), loading screen while a switched list is read; `placeholder.tsx` row "Edit: <name>".
 - Docs: CHANGELOG, ARCHITECTURE, T-087 task file and issue #113, notes in T-025, T-026, T-054, T-062, T-064, T-065; T-049 blocked by #113.
 
+## Review (two-axis, 2026-12-12)
+
+- Fixed (standards): the webOS `keyboardStateChange` event goes through the platform adapter `onKeyboardVisibility` (`src/platform/keys.ts`); the backup-server widgets moved to `src/ui/backup-fields.tsx` and the store hook to `src/ui/use-store.ts` (the edit window no longer imports the add screen); the edit window has its own CSS; a misplaced doc comment in `overlays.tsx`; a `shortcut:` comment without its upgrade point; repeated "An"/"Aus"; a CSS `!important`.
+- Fixed (spec): Enter, Up and Down in an editing `Field` also reached Norigin after it resumed (Enter opened the keyboard again, Up/Down moved two steps): the field now stops the event. `switchTo` waited for `persist` between emptying the list and taking the load lock: the load now starts first (+ test). A rename did not notify the screens (+ test). A second OK on "Add" while the backup servers were saved could start a second load and close the screen: ignored now. The remembered entry could overwrite typing: the form appears once it is read.
+- Not changed: the form passes about 20 props (`Form` is separate so its focus hooks are not behind the loading early return); `shouldReloadAfterAddClosed` keeps Android's five booleans; the shell re-renders on every store change, load progress included (`shortcut:` in `App.tsx`, until Home is costly); the edit window's error colour stays Android's `#FF8A80`; no `Field` test without a DOM environment.
+
 ## Device test steps (55UR80)
 
 1. Without saved playlists (or after deleting all), start the app: the add screen opens, focus on "M3U link"; Back quits.
@@ -85,4 +91,6 @@ Low.
 
 ## Test results
 
-_Filled in by the PR: checks run, device test on the 55UR80._
+- PC: typecheck, lint, Vitest (70 files, 649 tests), `npm run package` pass.
+- `Field` and the screens have no automated test (no DOM test environment; adding one is a dependency change): checked on the device only.
+- 55UR80: **not run** (device steps above). Emulator: **not run**.

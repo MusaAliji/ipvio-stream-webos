@@ -696,6 +696,25 @@ describe('playlist store "Also show" and content modes', () => {
     expect(store.state.loading).toBe(false);
   });
 
+  it('switchTo right after another load starts leaves the active list alone', async () => {
+    const { store } = await two({}, [{ hang: true }]);
+    const running = store.load(URL_N);
+    await store.switchTo(0);
+    expect(store.active).toBe(1);
+    expect(store.loaded?.url).toBe(URL_N);
+    store.cancel();
+    await running;
+  });
+
+  it('rename tells the subscribers', async () => {
+    const { store } = await two();
+    let calls = 0;
+    store.subscribe(() => calls++);
+    await store.rename(0, 'Home');
+    expect(store.lists[0]!.name).toBe('Home');
+    expect(calls).toBeGreaterThan(0);
+  });
+
   it('a refresh renews the shown playlists from the server too', async () => {
     const { store, net } = await two({}, [
       { body: L2 },

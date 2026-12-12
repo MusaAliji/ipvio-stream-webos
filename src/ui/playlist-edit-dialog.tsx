@@ -11,10 +11,10 @@ import {
   HostHealthLine,
   backupList,
   backupsValid,
-} from './add-playlist-screen';
+} from './backup-fields';
 import { ConfirmPill, Field, Hint, PillButton, Stack, StatusLine } from './components';
 import { Dialog, SelectRow } from './overlays';
-import './add-playlist-screen.css';
+import './playlist-edit-dialog.css';
 
 const MODES = [...PlaylistModeLogic.labels];
 const ON_OFF = ['An', 'Aus'];
@@ -96,7 +96,7 @@ export function PlaylistEditDialog({
           {!isActive && orig.shown && (
             <SelectRow
               label="Zusätzlich angezeigt"
-              value={tr(shown ? 'An' : 'Aus')}
+              value={tr(ON_OFF[shown ? 0 : 1]!)}
               options={ON_OFF}
               selected={shown ? 0 : 1}
               onPick={(i) => setShown(i === 0)}

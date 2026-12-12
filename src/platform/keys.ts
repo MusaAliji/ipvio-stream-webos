@@ -45,3 +45,14 @@ export function keyName(keyCode: number): RemoteKey | `${number}` | null {
   const d = digitOf(keyCode);
   return d >= 0 ? `${d}` : (NAMES.get(keyCode) ?? null);
 }
+
+/**
+ * Calls [cb] when the webOS system keyboard appears (`true`) or disappears (`false`), LG's
+ * `keyboardStateChange` event. Returns the unsubscribe.
+ */
+export function onKeyboardVisibility(cb: (visible: boolean) => void): () => void {
+  const h = (e: Event) =>
+    cb(Boolean((e as CustomEvent<{ visibility?: boolean } | null>).detail?.visibility));
+  document.addEventListener('keyboardStateChange', h);
+  return () => document.removeEventListener('keyboardStateChange', h);
+}

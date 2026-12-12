@@ -1,6 +1,16 @@
 # Work state
 
-- **Current task:** T-023 Several playlists at once, playlist modes, lazy series (#23), branch `feat/T-023-multi-playlist`, PR into `dev`.
+- **Current task:** T-024 Add-playlist screen and playlist management (#24), branch `feat/T-024-add-playlist`, PR into `dev` (not opened yet).
+- **Decisions (maintainer, 2026-12-12):** language question split into T-087 (#113, blocked by #24, blocks #49); add-screen parts of later tasks hidden until their task (Stalker T-062, device file and phone card T-064, backup restore T-065, "Continue without playlist" T-026; notes there); clipboard paste not ported (existing PARITY row "Clipboard paste"); edit window opened from a placeholder row until T-054, refresh editor to T-025.
+- **Done:** `add-flow-logic.ts`, `playlist-manage-logic.ts` (+ ported tests), store `switchTo` (+ test), `Field`/`ConfirmPill`/`Hint`/`SelectRow`, `add-playlist-screen.tsx`, `playlist-edit-dialog.tsx`, `App.tsx`/`main.tsx`/`placeholder.tsx` wiring. Docs: task file, CHANGELOG, ARCHITECTURE, T-087, notes in T-025, T-026, T-049, T-054, T-062, T-064, T-065. Commits `6e78ffa` and the review fixes.
+- **Test results:** PC: typecheck, lint, Vitest (70 files, 649 tests), `npm run package` pass. 55UR80 and emulator: **not run**.
+- **Review (two-axis, this session):** fixed: keyboard event behind a platform adapter, shared backup widgets in `backup-fields.tsx`, `Field` keys reaching Norigin after editing, `switchTo` lock order, rename not notifying, double "Add", prefill over typing. Not changed: details in the task file.
+- **Open problems:** `Field` on the device (system keyboard open/close, Back, the 1.5 s keyboard-hidden delay) is unverified.
+- **Next step:** device run on the 55UR80 (steps in the task file) if the maintainer asks, then the PR.
+
+## Previous task
+
+- **T-023 Several playlists at once, playlist modes, lazy series (#23), branch `feat/T-023-multi-playlist`, merged into `dev` (PR #112).**
 - **Decisions (maintainer, 2026-12-12):** plan approved as proposed; storage keys as on Android (`multi` in `ipvio`, `ipvio_plmode` `m_<hash>` not per profile, `ipvio_variants` per profile); screens and callers go to their tasks (notes in T-024, T-028, T-030 to T-033, T-037, T-039, T-046, T-054, T-062, T-063); the agent may install on the 55UR80.
 - **Done:** `src/logic/multi-logic.ts`, `playlist-mode-logic.ts`, `area-source.ts`, `movieKey` (+ tests); `src/data/lazy-series.ts`, `variant-pref.ts`, `xtream-api.ts` `episodeList` (+ tests); store: "Also show", further playlists, `rebuild`, content modes, `episodeList` (+ 8 tests); dev page `#playlist` keys 3–5. Docs: task file, CHANGELOG, ARCHITECTURE, notes in later tasks.
 - **Test results:** PC: typecheck, lint, Vitest (68 files, 637 tests), `npm run package` pass. 55UR80: steps 1–4 pass with a synthetic server (two 25,500-entry lists merge to 50,750 titles, 7,500 duplicates hidden, 250 series with variants; lazy series 3 seasons in about 1 s; 26.1 MB heap with three lists); rerun on the final build passes too, including a series answer with a nested season (24 of 24 episodes). Emulator: **not run**.
@@ -8,7 +18,7 @@
 - **TV state:** `dev_m3u_url` restored; test playlists, caches, `ipvio_plmode`, `dev_m3u_url2` removed; `xt_host_health` also lists the PC test server. The final build (569ed2f) is installed.
 - **Next step:** maintainer reviews the PR.
 
-## Previous task
+## Task before T-023
 
 - **T-022 Xtream backup servers (#22), branch `feat/T-022-host-failover`, merged into `dev` (PR #110).**
 - **Decisions (maintainer, 2026-12-12):** streams fail over per stream load (PARITY row "Backup servers during playback"); "visible in Diagnostics" = report hook + dev page `#playlist`; fields and state line to T-024/T-054, export/import to T-063; test seams: logic, `withFailover`, store, player.

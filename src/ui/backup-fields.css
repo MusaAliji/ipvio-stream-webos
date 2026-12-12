@@ -1,0 +1,17 @@
+/* Backup-server fields and their state line (Android `BackupFields`, `HostHealthLine`). */
+
+.host-health {
+  display: flex;
+  align-items: center;
+  margin-top: calc(4 * var(--dp));
+  font-size: calc(14 * var(--sp));
+}
+
+.host-health > * + * {
+  margin-left: calc(6 * var(--dp));
+}
+
+[dir='rtl'] .host-health > * + * {
+  margin-left: 0;
+  margin-right: calc(6 * var(--dp));
+}

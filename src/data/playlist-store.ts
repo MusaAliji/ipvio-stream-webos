@@ -1268,12 +1268,14 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       await init();
       if (i < 0 || i >= lists.length || busy) return;
       active = i;
-      await persist();
       // Loading before the list is emptied: no "No channels yet" frame in between
       set({ loading: true });
       loaded = null;
       rebuild();
-      await load(lists[i]!.url, { skipNetworkWhenCached: true });
+      // No await before `load`: it takes the lock at once, so no other load slips in after the emptying
+      const loading = load(lists[i]!.url, { skipNetworkWhenCached: true });
+      await persist();
+      await loading;
     },
 
     isShown,
@@ -1359,6 +1361,9 @@ export function createPlaylistStore(d: PlaylistStoreDeps) {
       if (i < 0 || i >= lists.length || name.trim() === '') return;
       lists = lists.map((l, k) => (k === i ? { name: name.trim(), url: l.url } : l));
       await persist();
+      // The source names follow the new name; a running load rebuilds at its end
+      if (busy) set({});
+      else rebuild();
     },
 
     /** Removes a playlist, its stored files, backup servers and "Also show" entry (refresh plans follow with T-025). */

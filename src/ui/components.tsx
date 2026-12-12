@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { tr } from '../i18n';
-import { KEY } from '../platform/keys';
+import { KEY, onKeyboardVisibility } from '../platform/keys';
 import { useBack } from './back';
 import { opaque, toCss } from './color';
 import { moveFocus, pauseNav, useFocusable, reveal, type FocusableOptions } from './focus';
@@ -483,20 +483,21 @@ export function Field({
     pauseNav(true);
     input.current?.focus();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const keyboard = (e: Event) => {
+    const off = onKeyboardVisibility((visible) => {
       clearTimeout(t);
-      if (!(e as CustomEvent<{ visibility?: boolean } | null>).detail?.visibility)
-        t = setTimeout(stop, KEYBOARD_GONE_MS);
-    };
-    document.addEventListener('keyboardStateChange', keyboard);
+      if (!visible) t = setTimeout(stop, KEYBOARD_GONE_MS);
+    });
     return () => {
       clearTimeout(t);
-      document.removeEventListener('keyboardStateChange', keyboard);
+      off();
       pauseNav(false);
     };
   }, [editing]);
   useBack(stop, editing);
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.keyCode !== KEY.OK && e.keyCode !== KEY.Up && e.keyCode !== KEY.Down) return;
+    // `stop` resumes Norigin, whose window listener would then take the same key (OK again, or a second step)
+    e.stopPropagation();
     if (e.keyCode === KEY.OK) {
       e.preventDefault();
       onDone?.();

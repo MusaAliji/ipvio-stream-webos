@@ -29,6 +29,11 @@ Port backup server handling: ordered hosts per playlist, failover on errors, log
 - `main.tsx`: the app store uses `withFailover(providerStream)`. Dev page `#playlist`: key 2 saves `localStorage['dev_backups']` as backup servers of `dev_m3u_url`; the servers' state shows above the progress line, reports in the log.
 - The privacy note ("Xtream backup servers receive the login of their playlist") is already in `README.md`.
 
+## Review (two-axis, 2026-12-12)
+
+- Fixed: ARCHITECTURE rows for `player.ts` and `main.tsx`; the dev page reads the Xtream address with `XtreamLogic.fromUrl`.
+- Not changed: a refusal passed on after all servers failed carries only its head (`shortcut:`; the store and the API read only the status). `main.tsx` passes no report to `withFailover` yet (console, like the store; T-058 note). The failover state is module-wide like Android's `object`; one store per page (the app or a dev page). `serverDown` takes the engines' network codes 2001/2002 or a 5xx; Android treats every non-status data source error as down (check on the device). Small clean-ups (one key helper, `origin`/`servers`/`at` as one value) left as they are.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`HostFailover.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/HostFailover.kt)

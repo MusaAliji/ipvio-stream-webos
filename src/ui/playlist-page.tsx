@@ -6,6 +6,7 @@ import { createPlaylistStore, keyOf, type Loaded } from '../data/playlist-store'
 import { secrets } from '../data/secrets';
 import { providerStream } from '../data/tls-fallback';
 import { LinePump } from '../logic/line-pump';
+import { XtreamLogic } from '../logic/xtream-logic';
 import { item, type Item, type Kind } from '../logic/models';
 import { indexedDbLargeStore } from '../platform/indexed-db';
 import { KEY, digitOf } from '../platform/keys';
@@ -102,7 +103,7 @@ export function PlaylistPage() {
     // Reachable / not reachable since … per server of dev_m3u_url (Android `HostHealthLine`)
     const showServers = () => {
       const u = localStorage.getItem('dev_m3u_url');
-      const base = u?.match(/^(https?:\/\/[^?#]+?)\/(?:get|player_api)\.php\?/i)?.[1];
+      const base = u ? XtreamLogic.fromUrl(u)?.base : undefined;
       if (!u || !base) return setServers('');
       setServers(
         [base, ...store.backups(u)]

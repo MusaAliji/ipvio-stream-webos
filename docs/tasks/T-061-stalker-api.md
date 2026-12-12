@@ -13,6 +13,10 @@ Port the Stalker client running its requests through the service: handshake, tok
 - [ ] A real portal logs in and lists categories on the 55UR80.
 - [ ] Ported tests pass.
 
+## Notes from T-017
+
+- Requests with `Cookie`, `Referer` or a MAG `User-Agent` go through the JS service automatically (`src/platform/http.ts`). From the service, several `Set-Cookie` values arrive in one `set-cookie` string, joined by newlines.
+
 ## Android reference (1.4.8, pinned to `f4a0360`)
 
 - [`StalkerApi.kt`](https://github.com/MusaAliji/IPVIO-Stream/blob/f4a0360/app/src/main/java/com/ipvio/stream/StalkerApi.kt)

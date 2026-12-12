@@ -7,7 +7,9 @@
       "description": "IPVIO Stream JS service",
       "commands": [
         { "name": "ping", "description": "Liveness: process id and uptime" },
-        { "name": "version", "description": "Node and service version" }
+        { "name": "version", "description": "Node and service version" },
+        { "name": "http", "description": "HTTP request (subscription)" },
+        { "name": "httpAck", "description": "Acknowledge one http body chunk" }
       ]
     }
   ]

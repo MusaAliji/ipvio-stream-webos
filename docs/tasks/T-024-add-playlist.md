@@ -1,6 +1,6 @@
 # T-024 Add-playlist screen and playlist management
 
-**Status:** in review (PR into `dev`)  
+**Status:** in review (PR #114 into `dev`)  
 **Issue:** #24  
 **Milestone:** M2 Sources
 

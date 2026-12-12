@@ -1,13 +1,13 @@
 # Work state
 
-- **Current task:** T-024 Add-playlist screen and playlist management (#24), branch `feat/T-024-add-playlist`, PR into `dev` (not opened yet).
+- **Current task:** T-024 Add-playlist screen and playlist management (#24), branch `feat/T-024-add-playlist`, PR #114 into `dev`.
 - **Decisions (maintainer, 2026-12-12):** language question split into T-087 (#113, blocked by #24, blocks #49); add-screen parts of later tasks hidden until their task (Stalker T-062, device file and phone card T-064, backup restore T-065, "Continue without playlist" T-026; notes there); clipboard paste not ported (existing PARITY row "Clipboard paste"); edit window opened from a placeholder row until T-054, refresh editor to T-025.
 - **Done:** `add-flow-logic.ts`, `playlist-manage-logic.ts` (+ ported tests), store `switchTo` (+ test), `Field`/`ConfirmPill`/`Hint`/`SelectRow`, `add-playlist-screen.tsx`, `playlist-edit-dialog.tsx`, `App.tsx`/`main.tsx`/`placeholder.tsx` wiring. Docs: task file, CHANGELOG, ARCHITECTURE, T-087, notes in T-025, T-026, T-049, T-054, T-062, T-064, T-065. Commits `6e78ffa` and the review fixes.
 - **Test results:** PC: typecheck, lint, Vitest (70 files, 649 tests), `npm run package` pass. 55UR80 (agent via `ares-inspect`, build `eae9c60`): device steps 1–6 pass; real remote keys while the system keyboard is open not checked. Emulator: **not run**.
 - **Review (two-axis, this session):** fixed: keyboard event behind a platform adapter, shared backup widgets in `backup-fields.tsx`, `Field` keys reaching Norigin after editing, `switchTo` lock order, rename not notifying, double "Add", prefill over typing. Not changed: details in the task file.
 - **Open problems:** with the real remote: Back and Done pressed on the open system keyboard, and the 1.5 s close when the keyboard hides itself (maintainer).
 - **TV state:** `ipvio` restored, `ipvio_plmode` removed, no saved playlists (the app opens on the add screen); build `eae9c60` installed.
-- **Next step:** maintainer checks the keyboard with the real remote; open the PR into `dev`.
+- **Next step:** maintainer checks the keyboard with the real remote and reviews PR #114.
 
 ## Previous task
 

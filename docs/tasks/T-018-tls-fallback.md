@@ -57,13 +57,18 @@ Low.
 
 - PC: typecheck, lint, Vitest (44 files, 440 tests), `npm run package` pass. Node 24 locally: a certificate for another name gives `ERR_TLS_CERT_ALTNAME_INVALID` "Hostname/IP does not match certificate's altnames: …".
 - One full Vitest run failed one test right after a format pass; the next 9 runs passed. The failing test was not captured.
-- Not run: 55UR80 (no install asked for this task), webOS 4 emulator (Node 0.12 wording is from memory of its source, not measured), the dialog in a browser (off the TV no mismatch is recognised).
+- 55UR80 (webOS 25, 2026-12-12), installed with `npm run deploy`, driven by the agent through `ares-inspect` (keys sent through the DevTools protocol, page and network read back). Device steps 1–6 pass:
+  - Key 1: after 3–7 s the dialog shows with "Server: wrong.host.badssl.com" and Cancel focused; the log shows Node's text `Hostname/IP does not match certificate's altnames: Host: wrong.host.badssl.com. is not in the cert's altnames: DNS:*.badssl.com, DNS:badssl.com`. The dialog is in German, because dev pages load no UI language; the English text comes from the dictionary in the app.
+  - OK on Cancel closes it and stores nothing; key 1 asks again. Up moves to "Connect without encryption"; OK stores `{"agreed":["t",["wrong.host.badssl.com"]]}` in `ipvio_tls`.
+  - Key 1 with the host agreed: the first request is `http://wrong.host.badssl.com/` (DevTools network log), no dialog. That server answers http with a 301 to https, so the request still ends in the mismatch error, as it would on Android (OkHttp follows redirects inside the interceptor). A successful http answer was not seen.
+  - After closing and relaunching the app (`ares-launch --close`): the host is still stored and goes to http first. Key 0, key 1: the dialog shows again.
+- Not checked: the dialog inside the app and in English (no provider caller until T-019), a real remote (keys were synthetic). Not run: webOS 4 emulator (Node 0.12 wording is from memory of its source, not measured), the dialog in a browser (off the TV no mismatch is recognised).
 
 ## Device test steps (55UR80)
 
 1. `npm run deploy`, open `index.html#http` (from `ares-inspect`: `location.hash='#http'; location.reload()`).
-2. Key 0, then key 1: the dialog "Unencrypted connection?" shows the English text, "Server: wrong.host.badssl.com" and Cancel focused; the log line ends in an error naming "Hostname/IP does not match".
+2. Key 0, then key 1: after a few seconds the dialog "Unencrypted connection?" (German on dev pages, which load no UI language) shows "Server: wrong.host.badssl.com" and Cancel focused; the log line ends in an error naming "Hostname/IP does not match".
 3. Cancel: the dialog closes (dev pages see Back as a plain key). Key 1 again: the dialog shows again.
-4. Key 1, then "Connect without encryption": the dialog closes. Key 1 again: no dialog, the log says `via …` from `http://wrong.host.badssl.com/`.
+4. Key 1, then Up and OK on "Connect without encryption": the dialog closes. Key 1 again: no dialog; the DevTools network log shows `http://wrong.host.badssl.com/` first (the server then redirects to https, so the log line still ends in the mismatch error).
 5. Restart the app, open `#http`, key 1: still http without a dialog (stored in `ipvio_tls`).
 6. Key 0, key 1: the dialog shows again.
